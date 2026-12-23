@@ -4,6 +4,7 @@ import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { M, canvasTex } from './materials.js';
 import { buildEngine, tube, clamp } from './engine3d.js';
 import { buildGearbox } from './gearbox3d.js';
+import { buildBrakes, buildSuspension, buildExhaust, buildUnderbody } from './chassis3d.js';
 import { buildCar, buildWorkshop, GROUND } from './car3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -11,6 +12,7 @@ const VIEWS = {
   car:   { pos: V(20, 9.5, 25), at: V(0, 1.6, -9), min: 14, max: 48 },
   bay:   { pos: V(0, 14.2, 11.6), at: V(0, 1.6, .9), min: 4, max: 26 },
   bench: { pos: V(-6.4, 5.2, 9.6), at: V(0, 1.3, 0), min: 3.5, max: 34 },
+  lift:  { pos: V(12, -1.2, 9), at: V(0, 10.6, -9), min: 5, max: 44 },
   tail:  { pos: V(17, 5.5, -53), at: V(1.5, 1.6, -30), min: 6, max: 34 }
 };
 export const SLOW = 14;                      // il movimento degli organi è rallentato per essere leggibile
@@ -28,7 +30,9 @@ export class Scene3D {
     const sun = this.sun = new THREE.DirectionalLight(0xfff4e4, 2.0); sun.position.set(9, 27, 14); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = 5; s.add(sun, sun.target);
     const fill = new THREE.DirectionalLight(0xcfe2ff, .45); fill.position.set(-16, 14, 6); s.add(fill);
     this.lamp = new THREE.SpotLight(0xffffff, 0, 40, .7, .8, 1.2); this.lamp.position.set(-3, 13, 9); s.add(this.lamp, this.lamp.target);
-    s.add(buildWorkshop()); this.car = buildCar(); s.add(this.car.group);
+    this.shop = buildWorkshop(); s.add(this.shop); this.car = buildCar(); s.add(this.car.group);
+    this.under = buildUnderbody(); this.exh = buildExhaust(false, true); this.car.group.add(this.under, this.exh.group); this.carY = 0; this.anch = {};
+    this.trouble = new THREE.PointLight(0xfff2dd, 0, 40, 1.1); this.trouble.position.set(3, 3, -4); s.add(this.trouble);
     this.smoke = this.makeSmoke(70); this.steam = this.makeSmoke(40);
     this.hoodA = 0; this.view = 'car'; this.fanA = 0; this.angle = 0; this.ray = new THREE.Raycaster(); this.jump('car');
     this.resize();
@@ -56,19 +60,29 @@ export class Scene3D {
     clamp(t.clone().add(V(.22, 0, 0)), V(1, 0, 0), .3, h);
     this.markMat = null; this.hover(null);
   }
-  setGearbox(kind) { if (this.box) { this.box.dispose(); this.box = null; } if (kind) { this.box = buildGearbox(kind); this.scene.add(this.box.group); this.box.group.visible = false; } this.hover(null); }
+  setUnit(mod, kind) {
+    if (this.box) { this.box.dispose(); this.box = null; } this.mod = mod; this.hover(null); if (mod === 'engine') return;
+    this.box = mod === 'gear' ? buildGearbox(kind) : mod === 'brakes' ? buildBrakes(kind) : mod === 'susp' ? buildSuspension(kind) : buildExhaust(kind === 'd'); this.boxKind = kind; this.scene.add(this.box.group); this.box.group.visible = false;
+  }
+  // al banco l'organo sta da solo; nelle altre viste freni, sospensioni e scarico sono montati sull'auto
+  mount() {
+    const b = this.box, m = this.mod, ch = b && m !== 'gear' && m !== 'engine', bench = this.view === 'bench', rear = m === 'brakes' && this.boxKind === 'drum', on = ch && !bench; this.exh.group.visible = m !== 'exhaust';
+    this.under.userData.susR.group.visible = !(on && m === 'susp'); this.car.wheels.forEach(([w, s, a]) => w.parent.visible = !(on && m !== 'exhaust' && s > 0 && (a < -5) === rear)); if (!b) return; b.group.visible = bench || on;
+    if (!ch) return; (on ? this.car.group : this.scene).add(b.group); b.group.position.set(0, 0, 0); if (m === 'exhaust') b.carMode(on); else if (on) b.group.position.set(7.55, -.35, rear ? -26.6 : -1.4); b.set({ bench });
+  }
+  anchor(id, p) { let o = this.anch[id]; if (!o) { o = this.anch[id] = new THREE.Object3D(); this.car.group.add(o); } o.position.copy(p); return o; }
   get unit() { return this.box || this.engine; }           // organo esaminato al banco
-  frame() { const u = this.unit; if (this.view !== 'bench') return; const d = u.reach() * 1.72 * Math.max(1, 1.2 / this.cam.aspect), dir = this.cam.position.clone().sub(this.ctl.target).normalize(), at = V(u.shift(), this.box ? .5 : 1.5, 0); this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: at.clone().addScaledVector(dir, d), a1: at, q: VIEWS.bench }; }
+  frame() { const u = this.unit; if (this.view !== 'bench') return; const d = u.reach() * 1.72 * Math.max(1, 1.2 / this.cam.aspect), dir = this.cam.position.clone().sub(this.ctl.target).normalize(), at = u.at ? u.at.clone() : V(u.shift(), this.box ? .5 : 1.5, 0); this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: at.clone().addScaledVector(dir, d), a1: at, q: { ...VIEWS.bench, max: u.max || 34 } }; }
   jump(v) { const q = VIEWS[v]; this.cam.position.copy(this.fit(q)); this.ctl.target.copy(q.at); this.ctl.minDistance = q.min; this.ctl.maxDistance = q.max; this.ctl.update(); }
   fit(q) { const k = Math.max(1, 1.25 / (this.cam.aspect || 1.5)); return q.pos.clone().sub(q.at).multiplyScalar(k).add(q.at); }
   setView(v, instant) {
     this.view = v; this.offset(); const q = VIEWS[v], bench = v === 'bench';
-    this.car.group.visible = !bench; this.engine.group.visible = !(bench && this.box); if (this.box) this.box.group.visible = bench; if (!bench) for (const id of [...this.engine.off]) if (id !== 'cover' || this.box) this.engine.setOff(id, false); this.engine.set({ bench, ...(bench ? {} : { section: false }) });
+    this.car.group.visible = !bench; this.engine.group.visible = !(bench && this.box); if (this.box) this.box.group.visible = bench; if (!bench && this.box) for (const id of [...this.box.off]) this.box.setOff(id, false); this.mount(); this.ctl.maxPolarAngle = Math.PI * (v === 'lift' ? .93 : .505); if (!bench) for (const id of [...this.engine.off]) if (id !== 'cover' || this.box) this.engine.setOff(id, false); this.engine.set({ bench, ...(bench ? {} : { section: false }) });
     this.ctl.minDistance = 1; this.ctl.maxDistance = 90;
-    const at = bench ? V(this.engine.length > 4 ? 0 : 0, 1.3, 0) : q.at;
-    if (instant) this.jump(v); else this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: this.fit(q), a1: at, q };
-    const sc = this.sun.shadow.camera, big = v === 'car' || v === 'tail', d = big ? 27 : 9; Object.assign(sc, { left: -d, right: d, top: d, bottom: -d, near: 2, far: 75 }); sc.updateProjectionMatrix();
-    this.sun.target.position.set(0, 0, big ? -12 : 0); this.sun.position.set(big ? 9 : 5, 27, big ? 6 : 12); this.lamp.intensity = v === 'bay' ? 170 : bench ? 110 : 0;
+    const u = this.unit, at = bench ? (u.at || V(0, 1.3, 0)) : q.at;
+    if (bench && u.at && !instant) this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: at.clone().addScaledVector(u.dir.clone().normalize(), u.reach() * 1.72 * Math.max(1, 1.2 / this.cam.aspect)), a1: at, q: { ...q, max: u.max || 34 } }; else if (instant) this.jump(v); else this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: this.fit(q), a1: at, q };
+    const sc = this.sun.shadow.camera, big = v === 'car' || v === 'tail' || v === 'lift', d = big ? 27 : u.max ? 18 : 9; Object.assign(sc, { left: -d, right: d, top: d, bottom: -d, near: 2, far: 75 }); sc.updateProjectionMatrix();
+    this.sun.target.position.set(0, 0, big ? -12 : 0); this.sun.position.set(big ? 9 : 5, 27, big ? 6 : 12); this.lamp.intensity = v === 'bay' ? 170 : bench ? 110 : 0; this.trouble.intensity = v === 'lift' ? 60 : 0;
   }
   hover(o) {
     if (this.hot === o) return; if (this.hot) this.hot.forEach(([m, mt]) => m.material = mt); this.hot = null; this.hotId = o; if (!o) return;
@@ -76,7 +90,7 @@ export class Scene3D {
   }
   pick(x, y) {
     const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), this.cam);
-    for (const h of this.ray.intersectObjects([this.car.group, this.engine.group, this.box?.group].filter(Boolean).filter(g => g.visible), true)) { let o = h.object, vis = true; for (let p = o; p; p = p.parent) if (!p.visible) vis = false; if (!vis || o.material === M.ghost) continue; return o.userData.info || null; } return null;
+    for (const h of this.ray.intersectObjects([this.car.group, this.engine.group, this.box?.group.parent === this.scene ? this.box.group : null].filter(Boolean).filter(g => g.visible), true)) { let o = h.object, vis = true; for (let p = o; p; p = p.parent) if (!p.visible) vis = false; if (!vis || o.material === M.ghost) continue; return o.userData.info || null; } return null;
   }
   highlight(id) { if (id === this.hotId) return; this.hover(null); this.hover(id); }
   project(p) { const v = p.isVector3 ? p.clone() : p.getWorldPosition(V(0, 0, 0)); v.project(this.cam); return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h, ok: v.z < 1 }; }
@@ -86,18 +100,29 @@ export class Scene3D {
   }
   // al banco sposta il pezzo a destra, per lasciare spazio all'elenco di smontaggio
   offset() { const s = this.view === 'bench' && this.w > 820 ? 130 : 0; s ? this.cam.setViewOffset(this.w, this.h, -s, 0, this.w, this.h) : this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); }
+  // toglie ciò che sta fra l'occhio e il pezzo: carrello, colonne, carter smontati
+  unveil() {
+    const c = this.cam.position, t = this.ctl.target, dx = t.x - c.x, dz = t.z - c.z, L2 = dx * dx + dz * dz || 1;
+    for (const [g, p, rad] of this.shop.userData.obst) { const k = ((p.x - c.x) * dx + (p.z - c.z) * dz) / L2, q = Math.max(0, Math.min(1, k)), d = Math.hypot(c.x + dx * q - p.x, c.z + dz * q - p.z); g.visible = this.view === 'bench' ? k > 1.25 && d > rad * .4 || d > rad * 2.2 : d > rad; }
+    const u = this.unit; if (this.view !== 'bench' || !u.mv) return; let back = false;
+    for (const m of u.mv) { const a = u.amt[m.id] ?? 0, big = ['case', 'wheel', 'drum'].includes(m.id), front = big && a > .3 && c.clone().sub(t).setY(0).normalize().dot(m.v.clone().setY(0).normalize()) > .1; if (u.off.has(m.id) && (front || this.hideOff && a > .9)) { m.g.visible = false; m.veil = true; } else if (m.veil) { m.g.visible = true; m.veil = false; back = true; } } if (back) u.set({});
+  }
   update(sim, dt, fault) {
     if (this.canvas.parentElement.clientWidth !== this.w || this.canvas.parentElement.clientHeight !== this.h) this.resize();
     if (this.fly) { const f = this.fly; f.t = Math.min(1, f.t + dt / 1.5); const k = f.t * f.t * (3 - 2 * f.t); this.cam.position.lerpVectors(f.p0, f.p1, k); this.cam.position.y += Math.sin(k * Math.PI) * 1.5; this.ctl.target.lerpVectors(f.a0, f.a1, k); if (f.t === 1) { this.ctl.minDistance = f.q.min; this.ctl.maxDistance = f.q.max; this.fly = null; } }
     this.hoodA += ((this.view === 'bay' ? 1 : 0) - this.hoodA) * (1 - Math.exp(-dt * 2.6)); const c = this.car; c.hood.rotation.x = -this.hoodA * 1.12;
     c.prop.visible = this.hoodA > .9; if (c.prop.visible) { c.hood.updateMatrixWorld(); const to = c.hood.localToWorld(V(-5.6, -.35, 6.4)).sub(c.prop.position); c.rod.scale.y = to.length(); c.prop.quaternion.setFromUnitVectors(V(0, 1, 0), to.normalize()); }
     this.angle += sim.rpm * 6 * dt / SLOW; if (this.engine.group.visible) this.engine.update(this.angle, dt, fault.sim.phaseOffsetDeg || 0, sim.vib);
-    if (this.box?.group.visible) this.box.update(sim, dt, SLOW); if (sim.v !== undefined && this.car.group.visible) for (const [w, s, a] of this.car.wheels) if (a > -5) w.rotation.x += s * sim.v / .31 * dt / 3;
+    if (this.box?.group.visible) this.box.update(sim, dt, SLOW); const all = this.mod === 'brakes' || this.mod === 'susp'; if (sim.v !== undefined && this.car.group.visible) for (const [w, s, a] of this.car.wheels) if (a > -5 || all) w.rotation.x += s * sim.v / .31 * dt / 3;
+    // ponte sollevatore e movimento della scocca sulle sospensioni
+    this.carY += ((this.view === 'lift' ? 14.5 : 0) - this.carY) * (1 - Math.exp(-dt * 2.4)); const by = this.mod === 'susp' && this.view !== 'lift' ? sim.bodyY || 0 : 0, wy = this.mod === 'susp' ? sim.wheelY || 0 : 0; c.group.position.y = this.carY + by; this.engine.group.position.y += this.view === 'bench' ? 0 : this.carY + by; this.shop.userData.arms.position.y = this.carY + .75; this.shop.userData.arms.visible = this.carY > .1;
+    if (this.mod === 'susp') { this.car.wheels.forEach(([w]) => w.parent.position.y = -.35 + wy); for (const k of ['susL', 'susR']) this.under.userData[k].setSimple(wy); } else if (this.wasSusp) this.car.wheels.forEach(([w]) => w.parent.position.y = -.35); this.wasSusp = this.mod === 'susp'; this.under.visible = this.exh.line.visible = this.carY > .3 || this.view === 'tail' || this.view === 'lift';
+    this.unveil();
     this.fanA += ((sim.fan ? 14 : 0) - this.fanA) * dt * 1.2; c.fan.rotation.z += this.fanA * dt;
     const run = sim.rpm > 100, col = { blue: 0x7f9fd0, white: 0xffffff, black: 0x17181a }[fault.smoke];
-    this.puff(this.smoke, run && c.group.visible, col ?? 0xcfd4d8, c.tail, V(0, .5, -2.2 - sim.throttle * 4), .75, dt, fault.smoke ? (fault.smoke === 'blue' ? .34 + sim.throttle * .3 : .5) : .05);
+    this.puff(this.smoke, run && c.group.visible, col ?? 0xcfd4d8, c.tail.clone().setY(c.tail.y + this.carY), V(0, .5, -2.2 - sim.throttle * 4), .75, dt, fault.smoke ? (fault.smoke === 'blue' ? .34 + sim.throttle * .3 : .5) : .05);
     this.puff(this.steam, sim.T > 116 && this.view === 'bay', 0xffffff, V(-4.4, 3.8, 3), V(0, 3, 0), .9, dt, .3);
-    this.ctl.update(); this.r.render(this.scene, this.cam);
+    this.ctl.update(); if (this.cam.position.y < GROUND + .7) this.cam.position.y = GROUND + .7; this.r.render(this.scene, this.cam);
     // se il computer è lento riduce la risoluzione
     this.acc = (this.acc || 0) + dt; this.fr = (this.fr || 0) + 1; if (this.acc > 3) { const fps = this.fr / this.acc; if (fps < 24 && this.ratio > .75) { this.ratio = Math.max(.7, this.ratio * .8); this.resize(); } this.acc = this.fr = 0; }
   }

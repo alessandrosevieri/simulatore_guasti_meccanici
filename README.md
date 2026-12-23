@@ -1,9 +1,14 @@
 # Banco diagnosi officina
 
-Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano motore e cambio pezzo per pezzo e si cercano 33 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
+Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano pezzo per pezzo motore, cambio, freni, sospensioni e scarico e si cercano 61 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
 
 Motori: 3 in linea, 4 in linea, V6; benzina o diesel.
 Cambi: manuale 5 marce, doppia frizione (DSG), automatico 6 marce, CVT.
+Freni: a disco e a tamburo. Sospensioni: McPherson e quadrilateri. Scarico: benzina (catalizzatore) e diesel (filtro antiparticolato).
+
+## Tastiera
+
+W acceleratore, C frizione (cambio manuale), S freno, 1-5 marce, N folle, A avvia o spegni. I tasti si possono tenere premuti insieme.
 
 ## Per il docente: numeri dei casi
 
@@ -48,6 +53,43 @@ Nel menu "Caso" i guasti hanno solo un numero, così gli studenti non leggono la
 - C13. Cinghia e pulegge usurate (CVT)
 - C14. Regolazione del rapporto bloccata (CVT)
 
+### Freni
+
+- F1. Pastiglie consumate fino al metallo (disco)
+- F2. Disco deformato (disco)
+- F3. Pinza bloccata sulle guide (disco)
+- F4. Aria nell'impianto idraulico (disco, tamburo)
+- F5. Liquido freni vecchio e umido (disco)
+- F6. Servofreno senza depressione (disco, tamburo)
+- F7. Sensore ABS danneggiato (disco)
+- F8. Cilindretto che perde (tamburo)
+- F9. Ganasce consumate (tamburo)
+- F10. Cavo del freno a mano allentato (tamburo)
+- F11. Tamburo ovalizzato (tamburo)
+
+### Sospensioni
+
+- S1. Ammortizzatore scarico (McPherson, quadrilateri)
+- S2. Molla rotta (McPherson, quadrilateri)
+- S3. Testina del braccio usurata (McPherson, quadrilateri)
+- S4. Boccole del braccio lacerate (McPherson, quadrilateri)
+- S5. Cuscinetto ruota usurato (McPherson, quadrilateri)
+- S6. Bieletta della barra usurata (McPherson, quadrilateri)
+- S7. Convergenza fuori registro (McPherson, quadrilateri)
+- S8. Cuffia del semiasse rotta (McPherson, quadrilateri)
+
+### Scarico
+
+- X1. Catalizzatore inefficiente (benzina)
+- X2. Catalizzatore ostruito (benzina)
+- X3. Sonda lambda pigra (benzina)
+- X4. Filtro antiparticolato intasato (diesel)
+- X5. Sensore di pressione del filtro guasto (diesel)
+- X6. Tubo flessibile rotto (benzina, diesel)
+- X7. Silenziatore forato (benzina, diesel)
+- X8. Supporto in gomma rotto (benzina, diesel)
+- X9. Paracalore allentato (benzina, diesel)
+
 Modalità **Guidata**: mostra l'esito di ogni misura e dà suggerimenti. Modalità **Verifica**: lo studente deve giudicare da solo i valori.
 
 ## File
@@ -55,6 +97,7 @@ Modalità **Guidata**: mostra l'esito di ogni misura e dà suggerimenti. Modalit
 - `js/faults.js`: testi, sintomi, codici e gravità dei guasti. È il file da modificare per correggere i contenuti
 - `js/sim.js`: formule fisiche (regime, temperatura, pressione olio, vibrazione, rail)
 - `js/gearfaults.js`, `js/gearsim.js`, `js/gearbox3d.js`: guasti, fisica e grafica dei cambi
+- `js/chassisfaults.js`, `js/chassissim.js`, `js/chassis3d.js`: guasti, fisica e grafica di freni, sospensioni e scarico
 - `js/cases.js`: adatta il guasto al motore scelto
 - `js/engine3d.js`, `js/car3d.js`, `js/scene3d.js`, `js/materials.js`: grafica 3D
 - `js/engine-worklet.js`, `js/sound.js`: suono sintetizzato

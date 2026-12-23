@@ -314,7 +314,7 @@ export function buildEngine(kind, diesel) {
     ['crank', 'Albero motore', ['pistons', 'flywheel', 'oilpump'], 'Togli i cappelli di banco in ordine e misura i perni con il micrometro.']
   ].map(([id, name, deps, note]) => ({ id, name, deps, note }));
   const api = {
-    group: root, pts, lay, length: L, throttle, thermo: th.clone().add(V(.05, .05, .47)), pump: V(ax + .4, wp[0] - .25, wp[1] - .3), st, parts, off,
+    group: root, pts, lay, length: L, throttle, thermo: th.clone().add(V(.05, .05, .47)), pump: V(ax + .4, wp[0] - .25, wp[1] - .3), st, parts, off, amt, mv,
     reach: () => off.has('crank') ? L * 2 + 5 : off.size > 1 ? L + 5 : L + 1.5, shift: () => off.has('crank') ? L * .55 : 0,
     setOff(id, v) { v ? off.add(id) : off.delete(id); st.cover = !off.has('cover'); st.head = !off.has('head'); api.set({}); },
     set(o) {

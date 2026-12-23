@@ -129,7 +129,6 @@ export function buildCar() {
   const plate = label(512, 110, (g, w, h) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d4fa0'; g.fillRect(0, 0, 44, h); g.fillRect(w - 44, 0, 44, h); g.fillStyle = '#111'; g.font = 'bold 84px Arial'; g.textAlign = 'center'; g.fillText('DIDATTICA', w / 2, 86, 400); });
   sticker(plate, 5.2, 1.1, V(0, .75, 7.75), car); sticker(plate, 5.2, 1.1, V(0, 2.5, -32.72), car, [0, Math.PI, 0]);
   mesh(cylZ(.32, 1.6), M.steel, null, V(5, -2.25, -32.4), car); mesh(cylZ(.26, 1.62), M.dark, null, V(5, -2.25, -32.42), car);
-  mesh(box(12, .3, 36, .1), M.dark, null, V(0, SILL + .25, -13), car);
 
   /* ---- vano motore ---- */
   const lin = M.paintIn;
@@ -193,7 +192,7 @@ export function buildCar() {
   return { group: car, wheels, bay, hood, fan, prop, rod, air, tail: V(5, -2.2, -33.6) };
 }
 
-function wheel(s, z, parent) {
+export function wheel(s, z, parent, bare) {
   const g = new THREE.Group(); g.position.set(s * 7.55, WHEEL_Y, z); if (s < 0) g.rotation.y = Math.PI; parent.add(g); const fix = new THREE.Group(), rot = new THREE.Group(); g.add(fix, rot);
   const prof = [[2.1, -.95], [2.75, -1.0], [3.0, -.9], [3.13, -.65], [3.15, 0], [3.13, .65], [3.0, .9], [2.75, 1.0], [2.1, .95]].map(p => new THREE.Vector2(...p));
   mesh(new THREE.LatheGeometry(prof, 64).rotateZ(-Math.PI / 2), M.tyre, null, null, rot);
@@ -202,6 +201,7 @@ function wheel(s, z, parent) {
   const r = mesh(new THREE.LatheGeometry(rim, 64).rotateZ(-Math.PI / 2), M.alu, null, null, rot); r.material = Object.assign(M.steel.clone(), { side: THREE.DoubleSide });
   for (let i = 0; i < 5; i++) for (const d of [-.16, .16]) { const h = new THREE.Group(); h.rotation.x = i / 5 * Math.PI * 2 + d; rot.add(h); mesh(box(.28, 1.75, .3, .08), M.steel, null, V(.68, 1.15, 0), h); }
   mesh(cylX(.55, .35), M.steel, null, V(.7, 0, 0), rot); mesh(cylX(.28, .4), M.pan, null, V(.72, 0, 0), rot); for (let i = 0; i < 5; i++) bolt(V(.88, Math.cos(i * 1.257) * .4, Math.sin(i * 1.257) * .4), V(1, 0, 0), .07, rot);
+  if (bare) return rot;
   mesh(cylX(1.5, .16, 56), M.forged, null, V(.1, 0, 0), rot); mesh(box(.5, 1.3, .8, .15), new THREE.MeshStandardMaterial({ color: 0x8f2a22, roughness: .5 }), null, V(.15, .7, -1.05), fix);
   return rot;
 }
@@ -214,10 +214,13 @@ export function buildWorkshop() {
   const wall = new THREE.MeshStandardMaterial({ map: canvasTex(512, 512, (g, W, H) => { g.fillStyle = '#a9adab'; g.fillRect(0, 0, W, H); g.fillStyle = '#35505f'; g.fillRect(0, H * .64, W, H); g.fillStyle = '#d9a514'; g.fillRect(0, H * .625, W, 8); }), roughness: .85 });
   for (const [x, z, r] of [[0, -58, 0], [-52, -13, Math.PI / 2], [52, -13, -Math.PI / 2], [0, 42, Math.PI]]) { const m = mesh(new THREE.PlaneGeometry(110, 34), wall, null, V(x, GROUND + 17, z), w); m.rotation.y = r; m.castShadow = false; }
   const lift = new THREE.MeshStandardMaterial({ color: 0x2b5f8a, metalness: .3, roughness: .45 });
-  for (const s of [-1, 1]) { mesh(box(1.8, 27, 2.6, .1), lift, null, V(s * 17.5, GROUND + 13.5, -14), w); mesh(box(4, .2, 5, .05), M.pan, null, V(s * 17.5, GROUND + .1, -14), w); mesh(box(1.4, 2, 2, .1), M.pan, null, V(s * 16.4, GROUND + 3, -14), w); }
-  mesh(box(37, 1.4, 1.6, .1), lift, null, V(0, GROUND + 27, -14), w);
+  const obst = w.userData.obst = [];
+  for (const s of [-1, 1]) { const pg = new THREE.Group(); w.add(pg); mesh(box(1.8, 27, 2.6, .1), lift, null, V(s * 17.5, GROUND + 13.5, -14), pg); mesh(box(4, .2, 5, .05), M.pan, null, V(s * 17.5, GROUND + .1, -14), pg); obst.push([pg, V(s * 17.5, 0, -14), 5]); }
+  const beam = new THREE.Group(); w.add(beam); mesh(box(37, 1.4, 1.6, .1), lift, null, V(0, GROUND + 27, -14), beam);
+  // bracci del ponte: salgono insieme all'auto
+  const arms = w.userData.arms = new THREE.Group(); w.add(arms); for (const s of [-1, 1]) { mesh(box(1.4, 2, 2.4, .1), M.pan, null, V(s * 16.4, -3.3, -14), arms); for (const z of [-7.5, -21]) { const a = V(s * 15.8, -3.6, -14), b = V(s * 7.2, -3.6, z), L = a.distanceTo(b), m = mesh(box(L, .5, .7, .08), lift, null, a.clone().lerp(b, .5), arms); m.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x); mesh(cyl(.6, .9, 24), M.rubber, null, b.clone().add(V(0, .45, 0)), arms); } }
   // carrello attrezzi e banco
-  const cart = new THREE.Group(); cart.position.set(-13.5, GROUND, 9); cart.rotation.y = .5; w.add(cart); const cr = new THREE.MeshStandardMaterial({ color: 0x9c1f1a, metalness: .3, roughness: .35 });
+  const cart = new THREE.Group(); cart.position.set(-13.5, GROUND, 9); cart.rotation.y = .5; w.add(cart); obst.push([cart, V(-13.5, 0, 9), 7]); const cr = new THREE.MeshStandardMaterial({ color: 0x9c1f1a, metalness: .3, roughness: .35 });
   mesh(box(6.5, 7.4, 4, .15), cr, 'toolcart', V(0, 4.6, 0), cart); mesh(box(6.7, .25, 4.2, .08), M.rubber, 'toolcart', V(0, 8.4, 0), cart); for (let i = 0; i < 6; i++) { mesh(box(6, .06, .06, .02), M.dark, null, V(0, 1.9 + i * 1.12, 2.01), cart); mesh(box(5.4, .14, .16, .04), M.steel, 'toolcart', V(0, 2.65 + i * 1.12, 2.08), cart); }
   for (const x of [-2.7, 2.7]) for (const z of [-1.5, 1.5]) mesh(cylX(.55, .4), M.rubber, null, V(x, .55, z), cart); for (let i = 0; i < 5; i++) { const k = mesh(box(.26, .08, 2.2 - i * .2, .03), M.steel, 'toolcart', V(-2.2 + i * .5, 8.57, 0), cart); mesh(new THREE.TorusGeometry(.2, .07, 8, 18).rotateX(Math.PI / 2), M.steel, null, V(-2.2 + i * .5, 8.57, 1.1 - i * .1), cart); }
   const bench = new THREE.Group(); bench.position.set(-46, GROUND, -20); w.add(bench); mesh(box(6, .5, 34, .05), new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: .7 }), null, V(0, 8.8, 0), bench); for (const z of [-15, -5, 5, 15]) mesh(box(5, 8.4, 5, .1), lift, null, V(0, 4.3, z), bench);

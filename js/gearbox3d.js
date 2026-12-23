@@ -47,7 +47,7 @@ export function buildGearbox(kind) {
   const anchor = (id, parent, p) => { const o = new THREE.Object3D(); o.position.copy(p); parent.add(o); pts[id] = o; };
   const shaft = (parent, r, x0, x1, mat, info) => mesh(cylX(r, x1 - x0, 28), mat, info, V((x0 + x1) / 2, 0, 0), parent);
   const caseMeshes = []; let parts, tick, xEnd = 2.2;
-  const cs = part('case', 0, 4.4, 0);
+  const cs = part('case', .6, -.4, -7.5);
   const shell = (circ, x0, x1, end = true, id = 'case') => {
     const sh = new THREE.Shape(hull(circ, .16).map(([z, y]) => new THREE.Vector2(-z, y)).reverse()), hole = new THREE.Path(hull(circ, .05).map(([z, y]) => new THREE.Vector2(-z, y))); const full = sh.clone(); sh.holes.push(hole);
     const add = (s, d, x) => caseMeshes.push(mesh(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).rotateY(Math.PI / 2), M.alu, id, V(x, 0, 0), cs)); add(sh, x1 - x0, x0); if (end) add(full, .1, x1);
@@ -180,9 +180,9 @@ export function buildGearbox(kind) {
 
   const off = new Set(), amt = {};
   const api = {
-    group: root, pts, parts, off, st, kind, length: 5.4, reach: () => off.size > 1 ? 9.5 : 7, shift: () => 0,
+    group: root, pts, parts, off, amt, mv, st, kind, length: 5.4, reach: () => off.size > 1 ? 9.5 : 7, shift: () => off.size > 1 ? -1.4 : 0,
     setOff(id, v) { v ? off.add(id) : off.delete(id); st.case = !off.has('case'); api.set({}); },
-    set(o) { Object.assign(st, o); const g = st.section && !off.has('case'); caseMeshes.forEach(m => { m.material = g ? M.ghost : M.alu; m.castShadow = !g; }); },
+    set(o) { Object.assign(st, o); const g = st.section && !off.has('case') || off.has('case') && off.size > 1; caseMeshes.forEach(m => { m.material = g ? M.ghost : M.alu; m.castShadow = !g; }); },
     update(s, dt, slow) { tick.run(s, dt, slow); const k = 1 - Math.exp(-dt * 5); for (const m of parts) { const t = off.has(m.id) ? 1 : 0, a = amt[m.id] ?? 0; amt[m.id] = Math.abs(t - a) < .002 ? t : a + (t - a) * k; } for (const m of mv) m.g.position.copy(m.v).multiplyScalar(amt[m.id] ?? 0); },
     dispose() { root.traverse(o => o.geometry && o.geometry.dispose()); root.removeFromParent(); }
   };
