@@ -103,7 +103,7 @@ export class Scene3D {
   // toglie ciò che sta fra l'occhio e il pezzo: carrello, colonne, carter smontati
   unveil() {
     const c = this.cam.position, t = this.ctl.target, dx = t.x - c.x, dz = t.z - c.z, L2 = dx * dx + dz * dz || 1;
-    for (const [g, p, rad] of this.shop.userData.obst) { const k = ((p.x - c.x) * dx + (p.z - c.z) * dz) / L2, q = Math.max(0, Math.min(1, k)), d = Math.hypot(c.x + dx * q - p.x, c.z + dz * q - p.z); g.visible = this.view === 'bench' ? k > 1.25 && d > rad * .4 || d > rad * 2.2 : d > rad; }
+    for (const [g, p, rad] of this.shop.userData.obst) { const k = ((p.x - c.x) * dx + (p.z - c.z) * dz) / L2, q = Math.max(0, Math.min(1, k)), d = Math.hypot(c.x + dx * q - p.x, c.z + dz * q - p.z); g.visible = this.view === 'bench' ? k > 1.1 && d > rad * .4 : d > rad; }
     const u = this.unit; if (this.view !== 'bench' || !u.mv) return; let back = false;
     for (const m of u.mv) { const a = u.amt[m.id] ?? 0, big = ['case', 'wheel', 'drum'].includes(m.id), front = big && a > .3 && c.clone().sub(t).setY(0).normalize().dot(m.v.clone().setY(0).normalize()) > .1; if (u.off.has(m.id) && (front || this.hideOff && a > .9)) { m.g.visible = false; m.veil = true; } else if (m.veil) { m.g.visible = true; m.veil = false; back = true; } } if (back) u.set({});
   }
