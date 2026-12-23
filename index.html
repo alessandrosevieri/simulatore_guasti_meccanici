@@ -2,184 +2,79 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Diagnosi motore - Officina meccanica</title>
-<meta name="description" content="Simulatore didattico di diagnosi guasti meccanici su un motore endotermico, con strumenti manuali e scanner diagnostico.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banco diagnosi motore</title>
+<meta name="claude:search" content="Simulatore didattico 3D di officina: si apre il cofano di un'auto, si esplora il vano motore, si seziona il motore (3 o 4 cilindri in linea o V6, benzina o diesel) e si cercano 19 guasti meccanici con strumenti di misura e scanner diagnostico. Aspetto da videogioco di simulazione meccanica.">
 <link rel="stylesheet" href="css/styles.css">
+<script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<div class="app">
-
-  <header class="top">
-    <div class="title-block">
-      <h1>Banco diagnosi motore &mdash; motore endotermico</h1>
-      <div class="sub">Tecnologie meccaniche e applicazioni &middot; Classe 3&ordf; &middot; Modulo motore</div>
+<main class="app">
+  <section class="stage" aria-label="Officina 3D">
+    <canvas id="scene" tabindex="0" aria-label="Scena 3D: trascina per ruotare, rotellina per avvicinarti"></canvas>
+    <div id="marks"></div>
+    <div class="job"><div class="job-h"><b>Segnalazione del cliente</b><span id="engTag"></span></div><p id="caseText"></p></div>
+    <div class="views" id="views" role="group" aria-label="Viste">
+      <button data-v="car">Veicolo</button><button data-v="bay">Vano motore</button><button data-v="bench">Motore al banco</button><button data-v="tail">Scarico</button>
     </div>
-    <span class="badge" id="phaseBadge">19 scenari &middot; strumenti manuali + scanner diagnostico</span>
-  </header>
+    <div class="parts" id="parts" role="group" aria-label="Smontaggio">
+      <button data-p="cover" aria-pressed="false">Smonta copritestata</button><button data-p="head" aria-pressed="false">Solleva testata</button><button data-p="section" aria-pressed="false">Seziona motore</button>
+    </div>
+    <div class="info" id="info" hidden><b></b><p></p></div>
+    <div class="instr" id="instr" hidden></div>
+    <div class="hint" id="hint" role="status" hidden><span></span><button hidden></button></div>
+    <div class="dash">
+      <button id="ign" class="ign">Avvia motore</button>
+      <label class="thr"><span>Acceleratore</span><input type="range" id="thr" min="0" max="100" value="0" disabled></label>
+      <svg id="tach" viewBox="0 0 120 78" role="img" aria-label="Contagiri"></svg>
+      <svg id="tgauge" viewBox="0 0 120 78" role="img" aria-label="Temperatura liquido"></svg>
+      <div class="lamps"><i id="lMil" title="Spia avaria motore">MOTORE</i><i id="lOil" title="Spia pressione olio">OLIO</i><i id="lTemp" title="Spia temperatura">TEMP</i></div>
+      <button id="snd" aria-pressed="true">Audio attivo</button>
+    </div>
+    <div class="load" id="load">Preparo l'officina…</div>
+  </section>
 
-  <div class="layout">
+  <aside class="side">
+    <header><h1>Banco diagnosi motore</h1><span id="timer">00:00</span></header>
+    <div class="setup">
+      <label>Motore<select id="kind"><option value="i3">3 in linea</option><option value="i4" selected>4 in linea</option><option value="v6">6 a V</option></select></label>
+      <label>Alimentazione<select id="fuel"><option value="b">Benzina</option><option value="d">Diesel</option></select></label>
+      <label>Caso<select id="caseSel"></select></label>
+      <label>Modalità<select id="mode"><option value="guided">Guidata</option><option value="exam">Verifica</option></select></label>
+      <button id="newCase" class="main">Nuovo caso</button>
+    </div>
+    <nav class="tabs" role="tablist"><button role="tab" data-t="tools" aria-selected="true">Strumenti</button><button role="tab" data-t="scan">Scanner</button><button role="tab" data-t="diag">Diagnosi</button></nav>
 
-    <div>
-      <div class="panel scene-wrap">
-        <div class="scene-top-row">
-          <h2 style="margin:0">Motore in sezione &mdash; 4 cilindri in linea</h2>
-          <div class="toprow-actions">
-            <div class="timer" id="timerBox">00:00</div>
-            <button class="ghost" id="newCaseBtn">Nuovo caso &#8635;</button>
-          </div>
+    <div class="tab" id="t-tools">
+      <div class="tools" id="tools"></div>
+      <h2>Rilievi</h2>
+      <p class="empty" id="noRead">Scegli uno strumento, poi clicca sui punti arancioni del motore.</p>
+      <table id="reads" hidden><thead><tr><th>Punto</th><th>Valore</th><th class="esito">Esito</th></tr></thead><tbody></tbody></table>
+      <details><summary>Valori di riferimento</summary><dl id="refs"></dl></details>
+    </div>
+
+    <div class="tab" id="t-scan" hidden>
+      <div class="scanner">
+        <div class="sc-h"><i id="scLed"></i><span id="scState">Scanner non collegato</span></div>
+        <div id="scOff"><p>Collega lo scanner alla presa OBD del veicolo.</p><button id="scOn" class="main">Collega scanner</button></div>
+        <div id="scBody" hidden>
+          <div class="sc-ecu" id="ecus"></div>
+          <div class="sc-tabs" id="scTabs"><button data-s="dtc" aria-pressed="true">Codici</button><button data-s="live" aria-pressed="false">Parametri</button><button data-s="wave" aria-pressed="false">Segnali</button></div>
+          <div id="s-dtc"></div>
+          <div id="s-live" hidden></div>
+          <div id="s-wave" hidden><canvas id="wave" width="680" height="330"></canvas><p id="waveTxt"></p></div>
         </div>
-
-        <div class="case-card">
-          <div class="k"><span>Segnalazione cliente / officina</span><span id="caseFuelBadge"></span></div>
-          <p id="caseText">&hellip;</p>
-        </div>
-
-        <svg id="engine" viewBox="0 0 920 480" xmlns="http://www.w3.org/2000/svg" aria-label="Schema motore in sezione">
-          <rect class="block-outline" x="150" y="150" width="620" height="230" rx="6"></rect>
-          <text class="label-txt" x="150" y="140">BASAMENTO / TESTATA &mdash; sezione longitudinale</text>
-
-          <g class="component" data-info="head">
-            <rect class="part-fill" x="150" y="150" width="620" height="55" rx="3"></rect>
-            <text class="label-txt" x="160" y="168">TESTATA</text>
-          </g>
-
-          <g id="cylinders"></g>
-
-          <!-- comparatore: planarita' testata -->
-          <g class="measure-point" data-point="head-flatness" data-tool="comparatore" transform="translate(455,142)">
-            <circle class="ring" r="11"></circle><circle class="dot" r="4.5"></circle>
-          </g>
-          <text class="label-txt" x="415" y="134">PLANARIT&Agrave;</text>
-
-          <g class="component" data-info="crankshaft">
-            <rect class="part-fill-2" x="165" y="345" width="590" height="18" rx="4"></rect>
-            <circle class="part-fill" cx="230" cy="354" r="13"></circle>
-            <circle class="part-fill" cx="380" cy="354" r="13"></circle>
-            <circle class="part-fill" cx="530" cy="354" r="13"></circle>
-            <circle class="part-fill" cx="680" cy="354" r="13"></circle>
-            <text class="label-txt" x="700" y="340">ALBERO MOTORE</text>
-          </g>
-
-          <!-- comparatore: gioco assiale -->
-          <g class="measure-point" data-point="crank-axial" data-tool="comparatore" transform="translate(790,354)">
-            <circle class="ring" r="11"></circle><circle class="dot" r="4.5"></circle>
-          </g>
-          <text class="label-txt" x="795" y="358">GIOCO ASS.</text>
-
-          <g class="component" data-info="oilpan">
-            <path class="part-fill" d="M165,375 L755,375 L730,420 L190,420 Z"></path>
-            <text class="label-txt" x="400" y="412">COPPA OLIO</text>
-          </g>
-          <g class="component" data-info="oilpump">
-            <circle class="part-fill" cx="700" cy="400" r="14"></circle>
-            <circle class="part-line" cx="700" cy="400" r="6" fill="none"></circle>
-            <text class="label-txt" x="655" y="440">POMPA OLIO</text>
-          </g>
-          <g class="measure-point" data-point="oil-pressure" data-tool="manometro" transform="translate(760,378)">
-            <circle class="ring" r="13"></circle><circle class="dot" r="5"></circle>
-          </g>
-          <text class="label-txt" x="740" y="368">P. OLIO</text>
-
-          <g class="component" data-info="timing">
-            <circle class="part-fill" cx="150" cy="180" r="20"></circle>
-            <circle class="part-fill" cx="150" cy="354" r="26"></circle>
-            <line class="part-line" x1="131" y1="180" x2="125" y2="354"></line>
-            <line class="part-line" x1="169" y1="180" x2="175" y2="354"></line>
-            <text class="label-txt" x="60" y="175">ALBERO A CAMME</text>
-            <text class="label-txt" x="30" y="270" transform="rotate(-90 30 270)">CINGHIA DISTRIBUZIONE</text>
-          </g>
-
-          <g class="component" data-info="cooling">
-            <rect class="part-fill" x="790" y="160" width="70" height="140" rx="4"></rect>
-            <text class="label-txt" x="795" y="155">RADIATORE</text>
-          </g>
-          <g class="component" data-info="thermostat">
-            <circle class="part-fill" cx="790" cy="230" r="10"></circle>
-          </g>
-          <g class="component" data-info="waterpump">
-            <circle class="part-fill" cx="790" cy="300" r="10"></circle>
-            <text class="label-txt" x="765" y="325">POMPA ACQUA</text>
-          </g>
-        </svg>
-
-        <div class="legend">
-          <span><span class="sw" style="background:var(--accent)"></span>punto di misura disponibile</span>
-          <span><span class="sw" style="background:var(--good)"></span>misura effettuata</span>
-          <span>Clic senza strumento = informazioni sul componente &middot; Clic con strumento attivo = misura</span>
-        </div>
-      </div>
-
-      <div class="panel">
-        <h2>Esiti del modulo <small>(19 guasti totali)</small></h2>
-        <p style="font-size:13px;color:var(--ink-dim);margin:0 0 6px">Guasti diagnosticati correttamente in questa sessione</p>
-        <div class="progress-row" id="progressRow"></div>
       </div>
     </div>
 
-    <div>
-      <div class="panel">
-        <h2>Banco strumenti manuali</h2>
-        <div class="tools" id="toolbox"></div>
-        <div class="tool-hint" id="toolHint">Seleziona uno strumento, poi clicca sul punto del motore da misurare.</div>
-      </div>
-
-      <div class="panel">
-        <h2>Rilievi effettuati</h2>
-        <table class="readings" id="readingsTable">
-          <thead><tr><th>Strumento</th><th>Punto</th><th>Valore</th><th>Esito</th></tr></thead>
-          <tbody id="readingsBody"></tbody>
-        </table>
-        <p class="empty-note" id="emptyNote">Nessun rilievo ancora effettuato.</p>
-        <details class="refs">
-          <summary>Mostra valori di riferimento degli strumenti</summary>
-          <div class="refbody">
-            <table>
-              <tr><td>Spessimetro &mdash; gioco valvole</td><td>0,15&ndash;0,20 mm</td></tr>
-              <tr><td>Compressimetro &mdash; compressione</td><td>benzina &ge; 11,5 bar, diesel &ge; 25 bar; scarto max 10% tra cilindri</td></tr>
-              <tr><td>Prova a umido</td><td>risalita &gt; 2 bar &rarr; segmenti; nessuna risalita &rarr; guarnizione/valvole</td></tr>
-              <tr><td>Manometro &mdash; pressione olio al minimo</td><td>&ge; 1,5 bar a motore caldo</td></tr>
-              <tr><td>Comparatore &mdash; planarit&agrave; testata</td><td>&le; 0,05 mm su 100 mm</td></tr>
-              <tr><td>Comparatore &mdash; gioco assiale albero</td><td>0,07&ndash;0,30 mm tipico</td></tr>
-            </table>
-          </div>
-        </details>
-      </div>
-
-      <div class="panel">
-        <h2>Strumentazione diagnostica <small>(scanner multimarca, stile officina)</small></h2>
-        <div class="scan-status"><span class="scan-dot" id="scanDot"></span><span id="scanStatusText">Non collegato alla centralina</span></div>
-        <button class="scan" id="scanBtn">Collegati alla centralina motore</button>
-        <div id="scanPanel" style="display:none">
-          <h3 style="font-size:12.5px;color:var(--ink-dim);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.6px">Codici guasto memorizzati (DTC)</h3>
-          <div class="dtc-list" id="dtcList"></div>
-          <h3 style="font-size:12.5px;color:var(--ink-dim);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.6px">Parametri in tempo reale</h3>
-          <div class="live-grid" id="liveGrid"></div>
-          <button class="ghost" id="disconnectBtn" style="margin-top:10px;width:100%">Disconnetti scanner</button>
-        </div>
-      </div>
-
-      <div class="panel">
-        <h2>Diagnosi</h2>
-        <select id="diagSelect">
-          <option value="">&mdash; Seleziona la causa probabile &mdash;</option>
-        </select>
-        <button class="primary" id="confirmBtn">Conferma diagnosi</button>
-        <div class="feedback" id="feedbackBox"></div>
-      </div>
+    <div class="tab" id="t-diag" hidden>
+      <label class="col">Qual è il guasto?<select id="diag"></select></label>
+      <button id="confirm" class="main">Conferma diagnosi</button>
+      <div id="fb" role="status" hidden></div>
+      <h2>Guasti risolti <span id="score"></span></h2><div class="dots" id="dots"></div>
     </div>
-
-  </div>
-
-  <footer class="note">
-    19 scenari di guasto meccanico motore (distribuzione, tenuta cilindri, lubrificazione, raffreddamento, alimentazione diesel, albero motore). Lo scanner diagnostico riproduce la logica di lavoro di uno strumento professionale multimarca (selezione centralina, codici guasto, parametri live), con un'estetica originale: non replica l'interfaccia di alcun prodotto commerciale specifico. Schema motore semplificato a scopo didattico.
-  </footer>
-</div>
-
-<div class="tooltip-box" id="tooltip"></div>
+  </aside>
+</main>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,45 @@
+// Suono del motore sintetizzato: ogni combustione eccita alcune risonanze.
+class EngineVoice extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.p = {rpm: 0, load: 0, gain: 0}; this.ph = 0; this.k = -1; this.g = 0; this.r = 0; this.t = 0;
+    this.port.onmessage = e => Object.assign(this.p, e.data);
+    const res = (f, d) => { const w = 2 * Math.PI * f / sampleRate, q = Math.exp(-1 / (d * sampleRate)); return {a: 2 * q * Math.cos(w), b: -q * q, y1: 0, y2: 0, s: Math.sin(w)}; };
+    this.R = {low: res(62, .035), mid: res(135, .02), hi: res(310, .009), tick: res(3400, .004), tick2: res(5200, .003), knock: res(420, .014), knock2: res(180, .02)};
+    this.n = 0; this.w = 0;
+  }
+  ring(r, x) { const y = x * r.s + r.a * r.y1 + r.b * r.y2; r.y2 = r.y1; r.y1 = y; return y; }
+  process(_, out) {
+    const o = out[0][0], p = this.p, R = this.R;
+    for (let i = 0; i < o.length; i++) {
+      this.r += (p.rpm - this.r) * .0004; this.g += ((p.rpm > 60 ? p.gain : 0) - this.g) * .0006; this.t += 1 / sampleRate;
+      let ex = 0, tk = 0, kn = 0;
+      this.ph += this.r / 120 / sampleRate; if (this.ph >= 1) this.ph -= 1;
+      const k = Math.floor(this.ph * (p.order ? p.order.length : 4));
+      if (k !== this.k && this.r > 60) {
+        this.k = k;
+        const cyl = (p.order || [1, 3, 4, 2])[k];
+        let a = .85 + Math.random() * .3;
+        if (p.miss === cyl) a *= .15; if (p.rough) a *= 1 - p.rough * .5 * Math.random();
+        ex = a; this.n = Math.max(this.n, a * (.5 + p.load));
+        const slow = Math.min(1, 1600 / this.r + .25);
+        if (p.tick && k === 1) tk += 1.3 * p.tick * slow;
+        if (p.lifters) tk += .6 * p.lifters * slow;
+        if (p.diesel) tk += .28 + (p.clatter || 0) * (cyl === p.bad ? .8 : .2);
+        if (p.knock && k % 2 === 0) kn += p.knock * (.6 + p.load);
+        if (p.rattle && Math.random() < .6) tk += p.rattle * Math.random() * .7;
+      }
+      this.n *= .9985; const wn = Math.random() * 2 - 1; this.w += (wn - this.w) * .09;
+      let s = this.ring(R.low, ex) * 1.5 + this.ring(R.mid, ex) * 1.0 + this.ring(R.hi, ex) * (.35 + p.load * .5);
+      s += this.w * this.n * .35 + this.w * Math.min(.12, this.r / 50000);
+      s += (this.ring(R.tick, tk) + this.ring(R.tick2, tk) * .6) * .75 + (this.ring(R.knock, kn) + this.ring(R.knock2, kn) * 1.4) * 1.3;
+      const f = this.r / 60;
+      if (p.whir) s += p.whir * .16 * Math.sin(2 * Math.PI * (this.wp = ((this.wp || 0) + f * 21 / sampleRate) % 1)) * (1 + .5 * Math.sin(this.t * 9)) + p.whir * wn * .05;
+      if (p.squeal) s += p.squeal * .16 * Math.sin(2 * Math.PI * (this.sp = ((this.sp || 0) + (1900 + this.r * .25) / sampleRate) % 1)) * Math.max(0, .5 + .5 * Math.sin(2 * Math.PI * (this.sq = ((this.sq || 0) + f / sampleRate) % 1)));
+      o[i] = Math.tanh(s * .42) * this.g * .7;
+    }
+    for (let c = 1; c < out[0].length; c++) out[0][c].set(o);
+    return true;
+  }
+}
+registerProcessor('engine-voice', EngineVoice);

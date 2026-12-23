@@ -1,555 +1,193 @@
-/* ========================= COMPONENTI ESPLORABILI ========================= */
-const componentInfo = {
-  head: {name:'Testata', text:'Contiene le valvole di aspirazione e scarico, i bilancieri/punterie e le camere di combustione.'},
-  crankshaft: {name:'Albero motore', text:'Trasforma il moto alternativo dei pistoni in moto rotatorio tramite le bielle.'},
-  oilpan: {name:'Coppa olio', text:'Serbatoio dell\'olio motore, da cui la pompa preleva il lubrificante.'},
-  oilpump: {name:'Pompa olio', text:'Mette in pressione l\'olio motore per lubrificare bronzine, camme e catena di distribuzione.'},
-  timing: {name:'Distribuzione (cinghia/camme)', text:'Sincronizza l\'apertura delle valvole con la posizione dei pistoni.'},
-  cooling: {name:'Radiatore', text:'Scambia calore con l\'aria per raffreddare il liquido del circuito motore.'},
-  thermostat: {name:'Termostato', text:'Regola il passaggio del liquido verso il radiatore in base alla temperatura.'},
-  waterpump: {name:'Pompa acqua', text:'Fa circolare il liquido di raffreddamento nel circuito motore.'}
-};
-for(let n=1;n<=4;n++){
-  componentInfo[`cyl-${n}`] = {name:`Cilindro ${n} - gruppo pistone`, text:`Pistone, fasce elastiche (segmenti) e biella del cilindro ${n}.`};
-  componentInfo[`valve-${n}`] = {name:`Valvole cilindro ${n}`, text:'Punto di verifica del gioco valvole tramite spessimetro.'};
-  componentInfo[`sparkplug-${n}`] = {name:`Sede candela cilindro ${n}`, text:'Punto di inserimento del compressimetro per la prova di compressione.'};
-}
-componentInfo['head-flatness'] = {name:'Punto verifica planarit\u00e0 testata', text:'Punto in cui appoggiare il comparatore per verificare la planarit\u00e0 del piano testata.'};
-componentInfo['crank-axial'] = {name:'Gioco assiale albero motore', text:'Punto in cui il comparatore rileva lo spostamento assiale dell\'albero motore.'};
+import { faults, decoys, partInfo } from './faults.js';
+import { LAYOUTS } from './engine3d.js';
+import { available, makeCase } from './cases.js';
+import { EngineSim, TIME_ACCEL } from './sim.js';
+import { Scene3D } from './scene3d.js';
+import { Sound } from './sound.js';
+import { Vector3 } from 'three';
 
-const cylCenters = [230,380,530,680];
-const cylGroup = document.getElementById('cylinders');
-const ns = "http://www.w3.org/2000/svg";
-cylCenters.forEach((cx,i)=>{
-  const n = i+1;
-  const g = document.createElementNS(ns,'g');
-  g.setAttribute('class','component'); g.setAttribute('data-info', `cyl-${n}`);
-  g.innerHTML = `
-    <rect class="part-fill" x="${cx-35}" y="205" width="70" height="140" rx="4"></rect>
-    <rect x="${cx-30}" y="240" width="60" height="38" fill="#1a2733" stroke="var(--line)" stroke-width="1.2"></rect>
-    <line x1="${cx-30}" y1="250" x2="${cx+30}" y2="250" stroke="#7fb8e0" stroke-width="1"></line>
-    <line x1="${cx-30}" y1="258" x2="${cx+30}" y2="258" stroke="#7fb8e0" stroke-width="1"></line>
-    <line x1="${cx-30}" y1="266" x2="${cx+30}" y2="266" stroke="#7fb8e0" stroke-width="1"></line>
-    <line class="part-line" x1="${cx}" y1="278" x2="${cx}" y2="354"></line>
-    <text class="label-txt" x="${cx-16}" y="350">CIL. ${n}</text>`;
-  cylGroup.appendChild(g);
+const $ = id => document.getElementById(id), it = (v, d = 0) => v.toFixed(d).replace('.', ',');
+const KEY = 'banco_v3';
+const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, set(o) { try { localStorage.setItem(KEY, JSON.stringify({ ...this.get(), ...o })); } catch {} } };
+const saved = store.get();
+const S = { kind: LAYOUTS[saved.kind] ? saved.kind : 'i4', diesel: !!saved.diesel, mode: saved.mode === 'exam' ? 'exam' : 'guided', solved: saved.solved || [], view: 'car', tool: null, reads: {}, scan: false, stab: 'dtc', cleared: 0, tries: 0, t0: Date.now(), over: false };
+let scene, sim, fault; const sound = new Sound();
 
-  const gv = document.createElementNS(ns,'g');
-  gv.setAttribute('class','component'); gv.setAttribute('data-info', `valve-${n}`);
-  gv.innerHTML = `<rect class="part-fill-2" x="${cx-18}" y="158" width="12" height="30" rx="2"></rect><rect class="part-fill-2" x="${cx+6}" y="158" width="12" height="30" rx="2"></rect>`;
-  cylGroup.appendChild(gv);
-
-  const mp = document.createElementNS(ns,'g');
-  mp.setAttribute('class','measure-point'); mp.setAttribute('data-point', `valve-${n}`); mp.setAttribute('data-tool','spessimetro');
-  mp.setAttribute('transform', `translate(${cx},196)`);
-  mp.innerHTML = `<circle class="ring" r="11"></circle><circle class="dot" r="4.5"></circle>`;
-  cylGroup.appendChild(mp);
-
-  const sp = document.createElementNS(ns,'g');
-  sp.setAttribute('class','component'); sp.setAttribute('data-info', `sparkplug-${n}`);
-  sp.innerHTML = `<circle class="part-fill" cx="${cx}" cy="148" r="7"></circle>`;
-  cylGroup.appendChild(sp);
-
-  const mps = document.createElementNS(ns,'g');
-  mps.setAttribute('class','measure-point'); mps.setAttribute('data-point', `sparkplug-${n}`); mps.setAttribute('data-tool','compressimetro');
-  mps.setAttribute('transform', `translate(${cx},148)`);
-  mps.innerHTML = `<circle class="ring" r="11"></circle><circle class="dot" r="4.5"></circle>`;
-  cylGroup.appendChild(mps);
-});
-
-/* ========================= STRUMENTI MANUALI ========================= */
-const tools = [
-  {id:'spessimetro', name:'Spessimetro', hint:'Gioco tra bilanciere e valvola.', targets:['valve-1','valve-2','valve-3','valve-4']},
-  {id:'compressimetro', name:'Compressimetro', hint:'Compressione in camera, dalla sede candela.', targets:['sparkplug-1','sparkplug-2','sparkplug-3','sparkplug-4']},
-  {id:'manometro', name:'Manometro pressione olio', hint:'Pressione olio in mandata, a motore al minimo.', targets:['oil-pressure']},
-  {id:'comparatore', name:'Comparatore', hint:'Planarit\u00e0 testata e gioco assiale albero.', targets:['head-flatness','crank-axial']}
+const TOOLS = [
+  { id: 'spessimetro', name: 'Spessimetro', use: 'Gioco valvole', re: /^valve/ },
+  { id: 'compressimetro', name: 'Compressimetro', use: 'Compressione nei cilindri', re: /^sparkplug/ },
+  { id: 'manometro', name: 'Manometro olio', use: 'Pressione olio al minimo, a motore caldo', re: /^oil/ },
+  { id: 'comparatore', name: 'Comparatore', use: 'Planarità testata, gioco assiale albero', re: /^(head|crank)/ }
 ];
-const toolboxEl = document.getElementById('toolbox');
-tools.forEach(t=>{
-  const b = document.createElement('button');
-  b.className='tool-btn'; b.dataset.tool=t.id;
-  b.innerHTML = `<b>${t.name}</b><small>${t.hint}</small>`;
-  b.addEventListener('click', ()=> selectTool(t.id));
-  toolboxEl.appendChild(b);
-});
+const pname = p => p === 'oil-pressure' ? 'Pressione olio' : p === 'head-flatness' ? 'Planarità testata' : p === 'crank-axial' ? 'Gioco assiale albero' : (p[0] === 'v' ? 'Gioco valvole cil. ' : 'Compressione cil. ') + p.split('-')[1];
 
-/* ========================= VALORI BASELINE (motore sano) ========================= */
-const it = (v,d)=>v.toFixed(d).replace('.',',');
-function baselineReadings(fuel){
-  const r = {};
-  for(let n=1;n<=4;n++){
-    r[`valve-${n}`] = {value:it(0.16+Math.random()*0.03,2)+' mm', ok:true};
-    r[`sparkplug-${n}`] = {value:it((fuel==='diesel'?27:11.8)+Math.random()*0.6,1)+' bar', ok:true};
+/* ---------- caso ---------- */
+function newCase(id) {
+  const list = available(S.diesel); let f = faults.find(x => x.id === id && list.includes(x));
+  if (!f) { const pool = list.filter(x => x.id !== fault?.id); f = pool[Math.floor(Math.random() * pool.length)]; }
+  fault = makeCase(f, S.kind, S.diesel); sim = new EngineSim(fault);
+  Object.assign(S, { reads: {}, scan: false, stab: 'dtc', cleared: 0, tries: 0, t0: Date.now(), over: false, hist: {} });
+  scene.setEngine(S.kind, S.diesel); scene.engine.set({ cover: true, head: true, section: false });
+  $('caseText').textContent = fault.caseText; $('engTag').textContent = `${LAYOUTS[S.kind].name}, ${S.diesel ? 'diesel' : 'benzina'}`;
+  $('fb').hidden = $('instr').hidden = true; $('diag').value = ''; $('thr').value = 0; $('confirm').disabled = false; hint(); selectTool(null); setView('car'); drawReads(); drawScan(); drawRefs(); drawIgn(); marks();
+}
+function fillCases() {
+  const l = available(S.diesel); $('caseSel').innerHTML = '<option value="">A sorpresa</option>' + l.map(f => `<option value="${f.id}">Caso ${faults.indexOf(f) + 1}</option>`).join('');
+  const all = [...l, ...decoys].map(f => [f.id, f.label]).sort((a, b) => a[1].localeCompare(b[1], 'it')); $('diag').innerHTML = '<option value="">Scegli una causa</option>' + all.map(([i, t]) => `<option value="${i}">${t}</option>`).join('');
+}
+
+/* ---------- messaggi ---------- */
+let hintT; function hint(msg, label, fn) { const h = $('hint'), b = h.querySelector('button'); clearTimeout(hintT); if (!msg) { h.hidden = true; return; } h.hidden = false; h.firstElementChild.textContent = msg; b.hidden = !label; if (label) { b.textContent = label; b.onclick = () => { hint(); fn(); }; } hintT = setTimeout(() => hint(), label ? 12000 : 5000); }
+
+/* ---------- viste e smontaggio ---------- */
+function setView(v) {
+  S.view = v; scene.setView(v); document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); $('info').hidden = true; parts(); marks();
+}
+function parts() {
+  const e = scene.engine.st, bench = S.view === 'bench'; $('parts').hidden = S.view !== 'bay' && !bench;
+  for (const b of $('parts').children) { const p = b.dataset.p, on = p === 'section' ? e.section : !e[p]; b.hidden = p !== 'cover' && !bench; b.setAttribute('aria-pressed', on); b.textContent = p === 'section' ? (on ? 'Richiudi motore' : 'Seziona motore') : p === 'cover' ? (on ? 'Rimonta copritestata' : 'Smonta copritestata') : on ? 'Rimonta testata' : 'Solleva testata'; }
+}
+function togglePart(p) {
+  const e = scene.engine.st;
+  if (sim.running && (p === 'head' || S.view === 'bay')) return hint('Prima spegni il motore.', 'Spegni', () => { ignition(false); togglePart(p); });
+  const o = { [p]: !e[p] }; if (p === 'head' && e.head) o.cover = false; if (p === 'cover' && !e.cover) o.head = true; scene.engine.set(o); parts(); marks();
+}
+
+/* ---------- punti di misura e zone ---------- */
+let markList = [];
+function marks() {
+  const box = $('marks'); box.innerHTML = ''; markList = []; if (!scene.engine) return;
+  const add = (cls, txt, title, at, fn, dis) => { const b = document.createElement('button'); b.className = 'mark ' + cls; b.textContent = txt; b.title = title; b.setAttribute('aria-label', title); b.disabled = !!dis; if (fn) b.onclick = fn; if (dis) b.classList.add('off'); box.append(b); markList.push({ b, at, zone: cls.includes('zone') }); };
+  if (S.view === 'car') {
+    add('zone', 'Vano motore', 'Apri il cofano', new Vector3(0, 5, 1.5), () => setView('bay'));
+    [['Sottoscocca anteriore: in arrivo', [7.6, -1.9, 2.6]], ['Sottoscocca posteriore: in arrivo', [8, -1.4, -19]], ['Abitacolo: in arrivo', [6, 8.4, -13]]].forEach(([t, p]) => add('zone', t, t, new Vector3(...p), null, true));
   }
-  r['oil-pressure'] = {value:it(1.8+Math.random()*0.3,1)+' bar', ok:true};
-  r['head-flatness'] = {value:it(0.02+Math.random()*0.02,2)+' mm', ok:true};
-  r['crank-axial'] = {value:it(0.15+Math.random()*0.08,2)+' mm', ok:true};
-  return r;
+  const t = TOOLS.find(x => x.id === S.tool); if (!t || S.view === 'car' || S.view === 'tail') return;
+  for (const [id, o] of Object.entries(scene.engine.pts)) if (t.re.test(id) && (S.view === 'bench' || !/^(head|crank)/.test(id))) { const n = /\d$/.test(id) ? id.slice(-1) : ''; add(S.reads[id] ? 'done' : '', n, pname(id), o, () => measure(id)); }
+}
+function placeMarks() { for (const m of markList) { const p = scene.project(m.at); m.b.style.visibility = p.ok ? 'visible' : 'hidden'; m.b.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)${m.zone ? ' translate(-50%,-50%)' : ''}`; } }
+
+function selectTool(id) {
+  S.tool = id; document.querySelectorAll('#tools button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === id)); marks(); if (!id) return;
+  if (S.view === 'car' || S.view === 'tail') setView(id === 'comparatore' ? 'bench' : 'bay');
+  if (id === 'comparatore' && S.view !== 'bench') hint('Per usare il comparatore il motore va smontato e messo al banco.', 'Vai al banco', () => setView('bench'));
+  else if (id === 'spessimetro' && scene.engine.st.cover) hint('Le valvole sono sotto il copritestata.', 'Smonta copritestata', () => togglePart('cover'));
+}
+function measure(id) {
+  const e = scene.engine.st, k = id.split('-')[0];
+  if (k === 'oil') {
+    if (!e.head || !sim.running) return hint('La pressione olio si misura a motore acceso.', 'Avvia motore', () => ignition(true));
+    if (sim.rpm > sim.idle + 150) return hint('Rilascia l\'acceleratore: si misura al minimo.');
+    if (sim.T < 80 && sim.runTime < 60) return hint(`Motore ancora freddo (${Math.round(sim.T)} °C). Aspetta che si scaldi: a freddo la pressione è più alta.`);
+  } else {
+    if (sim.rpm > 0) return hint('Per questa misura il motore deve essere spento.', 'Spegni', () => ignition(false));
+    if (k === 'valve' && e.cover) return hint('Le valvole sono sotto il copritestata.', 'Smonta copritestata', () => togglePart('cover'));
+    if (id === 'head-flatness' && e.head) return hint('Per controllare il piano, la testata va sollevata.', 'Solleva testata', () => togglePart('head'));
+  }
+  const r = fault.readings[id]; S.reads[id] = { ...r, id, wetDone: S.reads[id]?.wetDone }; showInstr(id, r.value); drawReads(); marks();
 }
 
-/* ========================= 19 GUASTI ========================= */
-const faults = [
-// --- DISTRIBUZIONE ---
-{id:'valve-clearance', label:'Gioco valvole eccessivo', subsystem:'Distribuzione', fuel:'benzina',
- caseText:'Rumore metallico regolare tipo "ticchettio", pi\u00f9 evidente a motore freddo e al minimo.',
- overrides:{'valve-3':{value:'0,48 mm', ok:false}},
- dtc:[], sim:{},
- explanation:'Il gioco valvole del cilindro 3 (0,48 mm) \u00e8 molto superiore al nominale (0,15-0,20 mm): bilanciere e valvola sbattono prima di trasmettere il moto, da qui il ticchettio. \u00c8 un guasto puramente meccanico: lo scanner non mostra alcun codice.',
- intervention:'Registrare il gioco valvole del cilindro 3 secondo la procedura prescritta.'},
+/* ---------- strumento in primo piano ---------- */
+function dial(max, v, unit, red) {
+  const A = f => (-220 + f * 260) * Math.PI / 180, P = (f, r) => [100 + Math.cos(A(f)) * r, 92 + Math.sin(A(f)) * r]; let g = '';
+  for (let i = 0; i <= 20; i++) { const [a, b] = P(i / 20, 74), [c, d] = P(i / 20, i % 4 ? 68 : 62); g += `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${red && red(i / 20 * max) ? '#c62f22' : '#222'}" stroke-width="${i % 4 ? 1.2 : 2.4}"/>`; if (!(i % 4)) { const [x, y] = P(i / 20, 49); g += `<text x="${x}" y="${y + 4}" font-size="11" text-anchor="middle" fill="#222">${it(max * i / 20, max < 2 ? 1 : 0)}</text>`; } }
+  const rot = -220 + Math.min(1, v / max) * 260 + 90;
+  return `<svg viewBox="0 0 200 184"><circle cx="100" cy="92" r="88" fill="#8b9093"/><circle cx="100" cy="92" r="80" fill="#f5f4ee"/>${g}<text x="100" y="140" font-size="12" text-anchor="middle" fill="#444">${unit}</text><g transform="rotate(${rot} 100 92)"><path d="M98 100 L100 28 L102 100Z" fill="#c62f22"/></g><circle cx="100" cy="92" r="7" fill="#333"/></svg>`;
+}
+function showInstr(id, value, note) {
+  const v = parseFloat(value.replace(',', '.')), k = id.split('-')[0], b = $('instr'); let g;
+  if (k === 'valve') g = `<svg viewBox="0 0 200 110"><rect x="8" y="62" width="70" height="34" rx="6" fill="#5b6165"/>${[-26, -17, -8, 1, 10].map((a, i) => `<rect x="56" y="74" width="128" height="${7 + (i === 4 ? 3 : 0)}" rx="3" fill="${i === 4 ? '#f1d9a8' : '#c4c9cc'}" stroke="#555" transform="rotate(${a} 62 78)"/>`).join('')}<circle cx="62" cy="78" r="6" fill="#222"/><text x="122" y="102" font-size="12" fill="#1b1b1b" transform="rotate(10 62 78)" dy="-19">${value}</text></svg>`;
+  else g = k === 'oil' ? dial(6, v, 'bar') : k === 'sparkplug' ? dial(S.diesel ? 40 : 20, v, 'bar') : dial(1, v, 'mm');
+  b.innerHTML = `<small>${pname(id)}${note ? ', ' + note : ''}</small>${g}<b>${value}</b>`; b.hidden = false; clearTimeout(showInstr.t); showInstr.t = setTimeout(() => b.hidden = true, 7000);
+}
+function drawReads() {
+  const l = Object.values(S.reads); $('noRead').hidden = l.length > 0; $('reads').hidden = !l.length; const es = o => `<td class="esito ${o ? 'ok' : 'ko'}">${o ? 'nella norma' : 'fuori norma'}</td>`;
+  $('reads').tBodies[0].innerHTML = l.map(r => `<tr><td>${pname(r.id)}</td><td>${r.value}${/^spark/.test(r.id) && !r.wetDone ? `<button data-wet="${r.id}">Prova a umido</button>` : ''}</td>${es(r.ok)}</tr>${r.wetDone ? `<tr><td>con olio nel cilindro</td><td>${r.wet.value}</td>${es(r.wet.ok)}</tr>` : ''}`).join('');
+}
+$('reads').onclick = e => { const id = e.target.dataset.wet; if (!id) return; S.reads[id].wetDone = true; showInstr(id, S.reads[id].wet.value, 'a umido'); drawReads(); };
+function drawRefs() { $('refs').innerHTML = [['Gioco valvole', '0,15-0,20 mm'], ['Compressione', S.diesel ? 'almeno 25 bar' : 'almeno 11,5 bar'], ['Differenza tra cilindri', 'max 10%'], ['Pressione olio al minimo, a caldo', 'almeno 1,5 bar'], ['Planarità testata', 'max 0,05 mm'], ['Gioco assiale albero', '0,07-0,30 mm'], ['Temperatura di esercizio', '87-97 °C']].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); }
 
-{id:'timing-phase', label:'Cinghia/catena distribuzione sfasata', subsystem:'Distribuzione', fuel:'benzina',
- caseText:'Perdita di potenza, avviamento difficoltoso, rumore anomalo in avviamento, spia motore accesa.',
- overrides:{'sparkplug-1':{value:'9,8 bar', ok:false},'sparkplug-2':{value:'9,6 bar', ok:false},'sparkplug-3':{value:'9,9 bar', ok:false},'sparkplug-4':{value:'9,7 bar', ok:false}},
- dtc:[{code:'P0016', desc:'Correlazione posizione albero a camme / albero motore - Banco 1'}],
- sim:{phaseOffsetDeg:14},
- explanation:'La compressione \u00e8 uniformemente pi\u00f9 bassa su tutti i cilindri (non su uno solo come nei segmenti usurati): segno di fasatura errata, confermata dal codice P0016 e dallo sfasamento reale misurato tra i segnali camme/manovellismo.',
- intervention:'Verificare e ripristinare la fasatura, sostituire cinghia/tenditori secondo intervallo.'},
+/* ---------- avviamento e cruscotto ---------- */
+async function ignition(on) {
+  if (on) { const e = scene.engine.st; if (!e.head) return hint('Rimonta la testata prima di avviare.', 'Rimonta', () => { togglePart('head'); ignition(true); }); if (!e.cover && S.view !== 'bench') return hint('Rimonta il copritestata prima di avviare: l\'olio schizzerebbe fuori.', 'Rimonta e avvia', () => { togglePart('cover'); ignition(true); }); if (sim.T < 40) hint(`Il riscaldamento del motore scorre ${TIME_ACCEL} volte più veloce del reale.`); sim.start(); sound.start(); }
+  else { sim.stop(); sim.throttle = 0; $('thr').value = 0; } drawIgn();
+}
+function drawIgn() { const b = $('ign'); b.textContent = sim.running ? 'Spegni motore' : 'Avvia motore'; b.classList.toggle('on', sim.running); $('thr').disabled = !sim.running; }
+function gauge(el, f, lab, txt, redFrom, blueTo = 0) {
+  const A = x => Math.PI * (1 + x), p = (x, r) => `${60 + Math.cos(A(x)) * r} ${58 + Math.sin(A(x)) * r}`, arc = (a, b, c) => `<path d="M${p(a, 46)} A46 46 0 0 1 ${p(b, 46)}" fill="none" stroke="${c}" stroke-width="6"/>`;
+  if (!el.dataset.k || el.dataset.k !== lab + redFrom) { el.dataset.k = lab + redFrom; el.innerHTML = arc(0, 1, '#565d61') + (blueTo ? arc(0, blueTo, '#5b9bd1') : '') + arc(redFrom, 1, '#e5493a') + `<line x1="60" y1="58" x2="22" y2="58" stroke="#fff" stroke-width="2.6"/><circle cx="60" cy="58" r="4" fill="#fff"/><text x="60" y="76" text-anchor="middle" font-size="13" font-weight="600" fill="#f0f1ef"></text>`; }
+  el.querySelector('line').setAttribute('transform', `rotate(${Math.max(0, Math.min(1, f)) * 180} 60 58)`); el.lastElementChild.textContent = txt;
+}
+const codes = () => S.cleared && sim.runTime < 8 ? [] : fault.dtc;
+function dash() {
+  gauge($('tach'), sim.rpm / (S.diesel ? 5500 : 7500), 'giri/min', Math.round(sim.rpm / 10) * 10 + ' giri', S.diesel ? .82 : .85); gauge($('tgauge'), (sim.T - 20) / 110, 'liquido', Math.round(sim.T) + ' °C', .84, .35);
+  const run = sim.running; $('lMil').className = run && codes().length ? 'y' : ''; $('lOil').className = run && sim.oil < .76 && sim.runTime > .8 ? 'r' : ''; $('lTemp').className = run && sim.T > 115 ? 'r' : '';
+  const s = Math.floor((Date.now() - S.t0) / 1000); if (!S.over) { $('timer').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; $('timer').className = s >= 900 ? 'late' : ''; }
+}
 
-{id:'tensioner-wear', label:'Tenditore/rullo distribuzione usurato', subsystem:'Distribuzione', fuel:'benzina',
- caseText:'Rumore di fruscio/ronzio dal lato distribuzione, variabile con i giri, a volte intermittente a caldo.',
- overrides:{},
- dtc:[{code:'P0016', desc:'Correlazione camme/manovellismo (lieve, intermittente)'}],
- sim:{phaseOffsetDeg:4, vibLevel:1.6},
- explanation:'Tutte le misure dirette rientrano quasi nella norma: la diagnosi \u00e8 per lieve sfasamento intermittente e vibrazione leggermente elevata dal lato distribuzione, segno di un tenditore che sta cedendo prima di causare un vero salto di fase.',
- intervention:'Sostituire il kit distribuzione completo (cinghia/catena, tenditore, rulli) prima che lo sfasamento peggiori.'},
-
-{id:'lifters-noisy', label:'Punterie idrauliche rumorose', subsystem:'Distribuzione', fuel:'benzina',
- caseText:'Ticchettio diffuso su pi\u00f9 cilindri che si attenua dopo qualche minuto di funzionamento.',
- overrides:{'oil-pressure':{value:'1,6 bar', ok:true}},
- dtc:[], sim:{oilPumpEff:0.88},
- explanation:'Tutte le misure sono nella norma o quasi: il gioco valvole \u00e8 corretto e il rumore si attenua col tempo (a differenza del gioco valvole meccanico, che non si attenua mai). Indizio tipico di punterie idrauliche che faticano a riempirsi d\'olio a freddo.',
- intervention:'Cambio olio e filtro; verificare pressione olio prima di sostituire le punterie.'},
-
-// --- TENUTA / MECCANICA PISTONE-CILINDRO ---
-{id:'ring-wear', label:'Segmenti (fasce elastiche) usurati', subsystem:'Tenuta cilindri', fuel:'benzina',
- caseText:'Consumo di olio superiore al normale e leggero fumo bluastro allo scarico in accelerazione.',
- overrides:{'sparkplug-2':{value:'8,4 bar', ok:false, wet:{value:'11,9 bar', ok:true}}},
- dtc:[{code:'P0302', desc:'Misfire rilevato - Cilindro 2'}],
- sim:{misfireCyl:2, misfireAmp:22},
- explanation:'Il cilindro 2 ha compressione bassa (8,4 bar) che risale a 11,9 bar con la prova a umido: l\'olio versato compensa temporaneamente la tenuta persa dai segmenti. Il misfire P0302 conferma un cilindro che produce meno coppia, visibile anche come micro-oscillazione del regime nel grafico RPM.',
- intervention:'Revisione del gruppo pistone-cilindro 2 (fasce elastiche).'},
-
-{id:'head-gasket', label:'Guarnizione testata compromessa', subsystem:'Tenuta cilindri', fuel:'benzina',
- caseText:'Perdita di liquido di raffreddamento senza perdite esterne visibili, possibile fumo bianco, surriscaldamento.',
- overrides:{'sparkplug-3':{value:'8,1 bar', ok:false, wet:{value:'8,3 bar', ok:false}},'head-flatness':{value:'0,18 mm', ok:false}},
- dtc:[{code:'P0217', desc:'Condizione di surriscaldamento motore'}],
- sim:{coolantMode:'overheat', coolantRiseRate:1.3},
- explanation:'La compressione resta bassa anche a umido (8,3 bar): la prova differenziale esclude i segmenti e indica una perdita di tenuta verso il circuito di raffreddamento. Il comparatore conferma una planarit\u00e0 testata fuori tolleranza (0,18 mm) e la temperatura sale pi\u00f9 rapidamente del normale.',
- intervention:'Sostituire la guarnizione testata; rettificare il piano testata se la planarit\u00e0 non rientra in tolleranza.'},
-
-{id:'piston-seize', label:'Cilindro rigato / pistone grippato', subsystem:'Tenuta cilindri', fuel:'benzina',
- caseText:'Rumore meccanico marcato e perdita di potenza severa; il motore fatica a girare regolarmente.',
- overrides:{'sparkplug-4':{value:'2,2 bar', ok:false, wet:{value:'2,4 bar', ok:false}}},
- dtc:[{code:'P0304', desc:'Misfire rilevato - Cilindro 4'},{code:'P0300', desc:'Misfire random/multiplo rilevato'}],
- sim:{misfireCyl:4, misfireAmp:55, vibLevel:3.2},
- explanation:'Compressione quasi nulla sul cilindro 4, non recuperabile con la prova a umido: indica un danno severo (rigatura/grippaggio), non un semplice problema di tenuta dei segmenti. La vibrazione strutturale \u00e8 elevata.',
- intervention:'Sostituzione gruppo pistone-cilindro; verificare la causa scatenante (lubrificazione mancata o surriscaldamento).'},
-
-// --- LUBRIFICAZIONE ---
-{id:'oil-pump', label:'Pompa olio usurata / bassa pressione', subsystem:'Lubrificazione', fuel:'benzina',
- caseText:'Spia pressione olio lampeggiante al minimo a motore caldo; rumore di battito metallico sordo che aumenta con i giri.',
- overrides:{'oil-pressure':{value:'0,6 bar', ok:false}},
- dtc:[{code:'P0524', desc:'Pressione olio motore bassa (se equipaggiato con sensore, non solo pressostato)'}],
- sim:{oilPumpEff:0.33},
- explanation:'Pressione olio al minimo a motore caldo (0,6 bar) ben sotto il valore di sicurezza (1,5 bar). Gioco valvole e compressione regolari: il quadro indica una mandata insufficiente della pompa olio. La curva pressione/giri \u00e8 pi\u00f9 piatta del normale.',
- intervention:'Verificare livello/qualit\u00e0 olio, filtro e valvola di sovrapressione; se la pressione resta bassa, sostituire la pompa olio.'},
-
-{id:'oil-filter', label:'Filtro olio intasato', subsystem:'Lubrificazione', fuel:'benzina',
- caseText:'Spia pressione olio intermittente, soprattutto a freddo o in curva.',
- overrides:{},
- dtc:[{code:'P0521', desc:'Sensore/pressostato pressione olio - campo o prestazioni anomale'}],
- sim:{oilPumpEff:0.95, oilDrop:0.6},
- explanation:'La misura puntuale del manometro pu\u00f2 risultare quasi normale, ma il grafico live nel tempo mostra cali improvvisi e momentanei: segno di un filtro che ostacola il flusso in alcune condizioni, non di una pompa realmente usurata.',
- intervention:'Sostituire filtro e olio motore.'},
-
-{id:'main-bearings', label:'Bronzine di banco/biella consumate', subsystem:'Lubrificazione', fuel:'benzina',
- caseText:'Rumore sordo e ritmico ("battito di biella"), pi\u00f9 evidente in accelerazione, che aumenta con il carico motore.',
- overrides:{'oil-pressure':{value:'1,0 bar', ok:false},'crank-axial':{value:'0,22 mm', ok:true}},
- dtc:[], sim:{oilPumpEff:0.55, vibLevel:2.8},
- explanation:'Il gioco eccessivo delle bronzine fa trafilare pi\u00f9 olio, riducendo la pressione a valle (1,0 bar) pur con pompa sana: da qui il collegamento con il caso "pompa olio", che per\u00f2 qui ha causa diversa. Vibrazione strutturale elevata.',
- intervention:'Sostituire le bronzine; controllare rettifica degli alberi se necessario.'},
-
-{id:'oil-level-wrong', label:'Livello/viscosit\u00e0 olio errati', subsystem:'Lubrificazione', fuel:'benzina',
- caseText:'Rumori generali lievi, spia pressione olio intermittente solo in condizioni gravose.',
- overrides:{}, dtc:[], sim:{},
- explanation:'Tutte le misure rientrano quasi nella norma: non c\'\u00e8 un guasto meccanico reale, solo una manutenzione di base da ripristinare. Un buon "falso allarme" per non sostituire componenti inutilmente.',
- intervention:'Ripristinare livello e tipo di olio corretto secondo capitolato.'},
-
-// --- RAFFREDDAMENTO ---
-{id:'thermostat-closed', label:'Termostato bloccato chiuso', subsystem:'Raffreddamento', fuel:'benzina',
- caseText:'Surriscaldamento rapido; ventola e radiatore freddi al tatto nonostante il motore sia caldo.',
- overrides:{}, dtc:[], sim:{coolantMode:'overheat', coolantRiseRate:2.2},
- explanation:'La temperatura motore sale rapidamente e senza limite perch\u00e9 il circuito di raffreddamento non viene mai aperto verso il radiatore. Buon caso di diagnosi "solo da parametri", senza bisogno di strumenti manuali.',
- intervention:'Sostituire il termostato.'},
-
-{id:'thermostat-open', label:'Termostato bloccato aperto', subsystem:'Raffreddamento', fuel:'benzina',
- caseText:'Il motore fatica a raggiungere temperatura di esercizio; consumi elevati, riscaldamento abitacolo scarso.',
- overrides:{}, dtc:[{code:'P0128', desc:'Temperatura refrigerante inferiore alla soglia termostato'}], sim:{coolantMode:'undertemp'},
- explanation:'La temperatura di esercizio viene raggiunta molto lentamente o mai: il termostato bloccato aperto fa circolare sempre il liquido verso il radiatore anche a motore freddo.',
- intervention:'Sostituire il termostato.'},
-
-{id:'water-pump', label:'Pompa acqua con tenuta/cuscinetto usurati', subsystem:'Raffreddamento', fuel:'benzina',
- caseText:'Rumore di sfregamento/fischio dalla zona pompa acqua, possibile lieve perdita di liquido dal foro spia.',
- overrides:{}, dtc:[], sim:{vibLevel:2.0, coolantMode:'normal'},
- explanation:'Nessun codice diretto: la diagnosi \u00e8 acustica e visiva (rumore localizzato, perdita dal foro spia) pi\u00f9 una lieve vibrazione anomala in quella zona, con parametri di temperatura ancora nella norma.',
- intervention:'Sostituire la pompa acqua (spesso in abbinata alla cinghia/catena distribuzione se condivide l\'azionamento).'},
-
-{id:'radiator-clogged', label:'Radiatore otturato internamente', subsystem:'Raffreddamento', fuel:'benzina',
- caseText:'Surriscaldamento solo sotto sforzo prolungato (autostrada, salita); rientra nella norma a basso carico.',
- overrides:{}, dtc:[], sim:{coolantMode:'conditional', coolantRiseRate:1.8},
- explanation:'A riposo e a basso carico tutto appare normale: il guasto si manifesta solo in condizioni di carico prolungato, quando il radiatore otturato non riesce pi\u00f9 a smaltire il calore. Un buon caso per insegnare a non fermarsi alla prima lettura normale.',
- intervention:'Lavaggio o sostituzione del radiatore.'},
-
-// --- DIESEL ---
-{id:'injector-worn', label:'Iniettori usurati/gocciolanti', subsystem:'Alimentazione diesel', fuel:'diesel',
- caseText:'Fumo nero/grigio, minor resa, rumore "diesel" accentuato, consumo carburante aumentato.',
- overrides:{}, dtc:[{code:'P0269', desc:'Contributo/bilanciamento cilindro 3'}],
- sim:{injectorBadCyl:3, injectorTrimPct:18},
- explanation:'La correzione di portata (trim) dell\'iniettore del cilindro 3 \u00e8 molto fuori range rispetto agli altri: segno di un iniettore usurato o gocciolante che la centralina sta gi\u00e0 compensando elettronicamente.',
- intervention:'Revisionare o sostituire l\'iniettore del cilindro 3.'},
-
-{id:'injection-pump', label:'Pompa alta pressione in usura', subsystem:'Alimentazione diesel', fuel:'diesel',
- caseText:'Perdita di potenza generale, difficolt\u00e0 di avviamento a freddo, fumo nero in accelerazione.',
- overrides:{}, dtc:[{code:'P0087', desc:'Pressione rail carburante troppo bassa'}],
- sim:{railDeficitBar:380},
- explanation:'La pressione rail non raggiunge il valore richiesto, specialmente ad alto carico: il grafico live mostra un deficit costante rispetto al target, coerente con una pompa alta pressione che non riesce pi\u00f9 a fornire la portata necessaria.',
- intervention:'Sostituire la pompa alta pressione; controllare il filtro gasolio a monte.'},
-
-// --- ALBERO MOTORE / EQUILIBRATURA ---
-{id:'crank-endplay', label:'Gioco assiale albero motore eccessivo', subsystem:'Albero motore', fuel:'benzina',
- caseText:'Rumore metallico secco quando si preme/rilascia la frizione, vibrazione assiale.',
- overrides:{'crank-axial':{value:'0,55 mm', ok:false}},
- dtc:[], sim:{vibLevel:2.4},
- explanation:'Il comparatore misura un gioco assiale di 0,55 mm, ben oltre il range tipico (0,07-0,30 mm): segno dei semicuscinetti di spinta consumati.',
- intervention:'Sostituire i semicuscinetti di spinta dell\'albero motore.'},
-
-{id:'flywheel', label:'Volano/massa bilanciatrice con gioco o rottura', subsystem:'Albero motore', fuel:'benzina',
- caseText:'Vibrazione anomala che cresce con i giri motore, rumore metallico intermittente.',
- overrides:{}, dtc:[{code:'P0300', desc:'Misfire random/multiplo rilevato (effetto indiretto dello squilibrio)'}],
- sim:{vibLevel:3.6},
- explanation:'La vibrazione strutturale cresce con il regime motore in modo anomalo rispetto al normale: segno di uno squilibrio meccanico rotante (volano o massa bilanciatrice), che la centralina pu\u00f2 anche interpretare come un falso misfire da irregolarit\u00e0 di rotazione.',
- intervention:'Sostituire il volano ed eseguire una bilanciatura motore.'}
+/* ---------- scanner ---------- */
+const CH = () => [
+  { k: 'rpm', n: 'Regime motore', u: 'giri/min', d: 0, r: () => { const c = sim.rpm < 60 ? 800 : Math.round(sim.rpm / 200) * 200; return [c - 200, c + 200]; }, v: () => sim.rpmNow },
+  { k: 'T', n: 'Temperatura liquido', u: '°C', d: 1, r: () => [20, 135], v: () => sim.T },
+  { k: 'oil', n: 'Pressione olio', u: 'bar', d: 2, r: () => [0, 5.5], v: () => sim.oil },
+  { k: 'vib', n: 'Vibrazione', u: 'mm/s', d: 1, r: () => [0, Math.max(6, ...S.hist.vib || [0])], v: () => sim.vib },
+  ...(S.diesel ? [{ k: 'rail', n: 'Pressione rail', u: 'bar', d: 0, r: () => [0, 1800], v: () => sim.rail, t: () => sim.railTarget }] : [])
 ];
+function drawScan() {
+  $('scOff').hidden = S.scan; $('scBody').hidden = !S.scan; $('scLed').className = S.scan ? 'on' : ''; $('scState').textContent = S.scan ? 'Collegato: centralina motore' : 'Scanner non collegato'; if (!S.scan) return;
+  $('ecus').innerHTML = '<button aria-pressed="true">Motore</button>' + ['Cambio', 'ABS', 'Airbag'].map(n => `<button disabled>${n}: in arrivo</button>`).join('');
+  for (const b of $('scTabs').children) b.setAttribute('aria-pressed', b.dataset.s === S.stab); for (const t of ['dtc', 'live', 'wave']) $('s-' + t).hidden = t !== S.stab;
+  if (S.stab === 'dtc') { const c = codes(); S.shown = c.length; $('s-dtc').innerHTML = (c.length ? c.map(d => `<div class="dtc"><b>${d.code}</b>${d.desc}</div>`).join('') + `<details><summary>Condizioni al momento del guasto</summary><dl>${fault.freeze.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></details><button id="clr" style="margin-top:10px">Cancella codici</button>` : `<p>${S.cleared ? 'Memoria cancellata. Avvia il motore e controlla se il codice ritorna.' : 'Nessun codice in memoria. Il guasto potrebbe essere solo meccanico.'}</p>`); if ($('clr')) $('clr').onclick = () => { S.cleared++; sim.runTime = 0; drawScan(); }; }
+  if (S.stab === 'live') { $('s-live').innerHTML = (sim.running ? '' : '<p>Avvia il motore per leggere i parametri.</p>') + CH().map(c => `<div class="ch"><div><span>${c.n}</span><b id="v-${c.k}"></b></div><canvas id="c-${c.k}" width="640" height="104"></canvas></div>`).join('') + (S.diesel ? '<div class="ch"><div><span>Correzione iniettori</span></div><canvas id="c-trim" width="640" height="150"></canvas></div>' : ''); }
+}
+let liveT = 0; function live(dt) {
+  if (!S.scan) return; if (S.stab === 'dtc' && codes().length !== S.shown) return drawScan();
+  liveT += dt; if (liveT < .1) return; liveT = 0;
+  for (const c of CH()) { const h = S.hist[c.k] ||= []; h.push(c.v()); if (h.length > 220) h.shift(); if (S.stab !== 'live') continue; const cv = $('c-' + c.k); if (!cv) continue; $('v-' + c.k).textContent = `${it(h.at(-1), c.d)} ${c.u}`; const g = cv.getContext('2d'), [a, b] = c.r(), y = v => 98 - (v - a) / (b - a) * 92; g.clearRect(0, 0, 640, 104); g.strokeStyle = '#1d3532'; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, i * 26); g.lineTo(640, i * 26); g.stroke(); } if (c.t) { g.strokeStyle = '#f2b55f'; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(0, y(c.t())); g.lineTo(640, y(c.t())); g.stroke(); g.setLineDash([]); g.fillStyle = '#f2b55f'; g.font = '20px sans-serif'; g.fillText('richiesta', 6, Math.max(20, y(c.t()) - 6)); } g.strokeStyle = '#74dcc6'; g.lineWidth = 3; g.beginPath(); h.forEach((v, i) => g.lineTo(640 - (h.length - 1 - i) * 640 / 219, y(v))); g.stroke(); }
+  if (S.stab === 'live' && $('c-trim')) { const g = $('c-trim').getContext('2d'), n = LAYOUTS[S.kind].n; g.clearRect(0, 0, 640, 150); g.strokeStyle = '#2c4a46'; g.beginPath(); g.moveTo(0, 74); g.lineTo(640, 74); g.stroke(); g.font = '20px sans-serif'; g.textAlign = 'center'; for (let i = 1; i <= n; i++) { const v = sim.trim(i), x = (i - .5) * 640 / n; g.fillStyle = '#74dcc6'; g.fillRect(x - 24, Math.min(74, 74 - v * 2.4), 48, Math.abs(v * 2.4)); g.fillStyle = '#9fc0ba'; g.fillText(`${i}: ${v > 0 ? '+' : ''}${it(v)}%`, x, 146); } }
+  if (S.stab === 'wave') {
+    const g = $('wave').getContext('2d'), W = 680; g.clearRect(0, 0, W, 330); g.font = '20px sans-serif'; g.lineWidth = 2.5; const on = sim.rpm > 60, ph = on ? sim.phase : 0, X = d => d / 720 * W;
+    g.fillStyle = '#9fc0ba'; g.fillText('Sensore albero motore (dente mancante a ogni giro)', 8, 24); g.fillText('Sensore albero a camme', 8, 174);
+    if (on) { g.strokeStyle = '#74dcc6'; g.beginPath(); for (let d = 0; d <= 720; d += 1) { const t = d % 360, v = t > 342 ? 0 : Math.floor(t / 6) % 2 === 0 ? 1 : 0; g.lineTo(X(d), 124 - v * 78); } g.stroke();
+      const cam = d => [[60, 150], [240, 280], [420, 510], [600, 640]].some(([a, b]) => d >= a && d < b) ? 1 : 0; g.setLineDash([7, 7]); g.strokeStyle = '#8fa8a4'; g.beginPath(); for (let d = 0; d <= 720; d++) g.lineTo(X(d), 292 - cam(d) * 86); g.stroke(); g.setLineDash([]); g.strokeStyle = '#f2b55f'; g.beginPath(); for (let d = 0; d <= 720; d += .5) g.lineTo(X(d), 292 - cam((d - ph + 720) % 720) * 86); g.stroke(); }
+    $('waveTxt').textContent = on ? `Tratteggiato: posizione corretta. Sfasamento misurato: ${it(Math.abs(ph), 1)}° di manovella.` : 'Avvia il motore per vedere i segnali.';
+  }
+}
 
-const diagOptions = faults.map(f=>({id:f.id, text:f.label}));
-diagOptions.push({id:'intake-gasket', text:'Guarnizione collettore di aspirazione'});
-diagOptions.push({id:'accessory-belt', text:'Cinghia servizi/accessori rotta'});
-const diagSelect = document.getElementById('diagSelect');
-diagOptions.forEach(o=>{ const opt=document.createElement('option'); opt.value=o.id; opt.textContent=o.text; diagSelect.appendChild(opt); });
-
-/* ========================= STATO ========================= */
-let baselineCache = {};
-function loadSolved(){ try{ return JSON.parse(localStorage.getItem('engineSim_solved_v2') || '[]'); }catch(e){ return []; } }
-let state = {
-  currentFault: null, selectedTool: null, measured:{}, startTime:null,
-  solved: loadSolved().filter(id=>faults.some(f=>f.id===id)),
-  scanConnected:false
+/* ---------- diagnosi ---------- */
+function drawDots() { $('score').textContent = `${S.solved.length} su ${faults.length}`; $('dots').innerHTML = faults.map((f, i) => `<i class="${S.solved.includes(f.id) ? 'on' : ''}" title="Caso ${i + 1}">${i + 1}</i>`).join(''); }
+function solution(ok) { const b = $('fb'); S.over = true; $('confirm').disabled = true; b.hidden = false; b.className = ok ? 'good' : 'bad'; b.innerHTML = `<b>${ok ? 'Diagnosi corretta' : 'Il guasto era: ' + fault.label}</b><p>${fault.explanation}</p><p><b>Intervento:</b> ${fault.intervention}</p>`; }
+$('confirm').onclick = () => {
+  const v = $('diag').value, b = $('fb'); if (!v) { b.hidden = false; b.className = ''; b.textContent = 'Scegli prima una causa dall\'elenco.'; return; }
+  if (v === fault.id) { if (!S.solved.includes(v)) { S.solved.push(v); store.set({ solved: S.solved }); } drawDots(); return solution(true); }
+  S.tries++; b.hidden = false; b.className = 'bad'; b.innerHTML = `<b>Non è questo il guasto</b>${S.mode === 'guided' ? `<p>${fault.hint}</p>` : '<p>Controlla di nuovo i rilievi e riprova.</p>'}${S.tries > 1 ? '<button>Mostra soluzione</button>' : ''}`; const q = b.querySelector('button'); if (q) q.onclick = () => solution(false);
 };
 
-function pickFault(excludeId){
-  const pool = faults.filter(f=>f.id!==excludeId);
-  const list = pool.length? pool : faults;
-  return list[Math.floor(Math.random()*list.length)];
-}
+/* ---------- collegamenti ---------- */
+$('tools').innerHTML = TOOLS.map(t => `<button data-id="${t.id}" aria-pressed="false"><b>${t.name}</b><small>${t.use}</small></button>`).join('');
+$('tools').onclick = e => { const b = e.target.closest('button'); if (b) selectTool(S.tool === b.dataset.id ? null : b.dataset.id); };
+$('views').onclick = e => e.target.dataset.v && setView(e.target.dataset.v);
+$('parts').onclick = e => e.target.dataset.p && togglePart(e.target.dataset.p);
+$('ign').onclick = () => ignition(!sim.running); $('thr').oninput = e => sim.throttle = e.target.value / 100;
+$('snd').onclick = () => { sound.on = !sound.on; $('snd').textContent = sound.on ? 'Audio attivo' : 'Audio spento'; $('snd').setAttribute('aria-pressed', sound.on); };
+document.querySelector('.tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b === e.target)); for (const k of ['tools', 'scan', 'diag']) $('t-' + k).hidden = k !== t; };
+$('scOn').onclick = () => { S.scan = true; drawScan(); }; $('scTabs').onclick = e => { if (e.target.dataset.s) { S.stab = e.target.dataset.s; drawScan(); } };
+$('newCase').onclick = () => newCase($('caseSel').value); $('caseSel').onchange = e => newCase(e.target.value);
+$('kind').onchange = e => { S.kind = e.target.value; store.set({ kind: S.kind }); newCase($('caseSel').value); };
+$('fuel').onchange = e => { S.diesel = e.target.value === 'd'; store.set({ diesel: S.diesel }); fillCases(); newCase(); };
+$('mode').onchange = e => { S.mode = e.target.value; store.set({ mode: S.mode }); document.body.classList.toggle('exam', S.mode === 'exam'); };
+const cv = $('scene'); let down = null, movT = 0;
+cv.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+cv.addEventListener('pointermove', e => { if (e.buttons || performance.now() - movT < 70 || !scene) return; movT = performance.now(); const id = scene.pick(e.clientX, e.clientY); scene.highlight(partInfo[id] ? id : null); cv.style.cursor = partInfo[id] ? 'pointer' : 'grab'; cv.title = partInfo[id]?.[0] || ''; });
+cv.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const id = scene.pick(e.clientX, e.clientY), i = partInfo[id]; if (id === 'hood' && S.view === 'car') return setView('bay'); $('info').hidden = !i; if (i) { $('info').firstElementChild.textContent = i[0]; $('info').lastElementChild.textContent = i[1]; } });
 
-function startCase(fault){
-  state.currentFault = fault;
-  baselineCache = baselineReadings(fault.fuel);
-  state.selectedTool = null;
-  state.measured = {};
-  state.startTime = Date.now();
-  state.scanConnected = false;
-  state.simStart = Date.now();
-  document.getElementById('caseText').textContent = fault.caseText;
-  document.getElementById('caseFuelBadge').textContent = fault.fuel==='diesel' ? 'MOTORE DIESEL' : 'MOTORE BENZINA';
-  document.getElementById('feedbackBox').className = 'feedback';
-  document.getElementById('feedbackBox').innerHTML='';
-  diagSelect.value='';
-  stopScan();
-  renderTools(); renderReadings(); renderMeasurePoints(); renderProgress();
+/* ---------- avvio ---------- */
+let last = 0; function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; requestAnimationFrame(frame);
+  sim.step(dt); scene.update(sim, dt, fault); placeMarks(); dash(); live(dt); sound.update(sim, fault, LAYOUTS[S.kind].order, S.view);
 }
-
-function selectTool(toolId){
-  state.selectedTool = (state.selectedTool===toolId)? null : toolId;
-  renderTools(); renderMeasurePoints();
-  const t = tools.find(t=>t.id===state.selectedTool);
-  document.getElementById('toolHint').textContent = t
-    ? `${t.name} selezionato: clicca sul punto corrispondente nello schema del motore.`
-    : 'Seleziona uno strumento, poi clicca sul punto del motore da misurare.';
-}
-function renderTools(){ document.querySelectorAll('.tool-btn').forEach(b=>b.classList.toggle('selected', b.dataset.tool===state.selectedTool)); }
-function renderMeasurePoints(){
-  document.querySelectorAll('.measure-point').forEach(el=>{
-    const point = el.dataset.point, toolReq = el.dataset.tool;
-    el.classList.toggle('done', !!state.measured[point]);
-    el.classList.toggle('active-tool', state.selectedTool===toolReq && !state.measured[point]);
-  });
-}
-
-function getReading(point){
-  const base = baselineCache[point];
-  const ov = state.currentFault.overrides[point];
-  return ov ? ov : base;
-}
-
-
-function renderReadings(){
-  const body = document.getElementById('readingsBody');
-  body.innerHTML='';
-  const entries = Object.entries(state.measured);
-  document.getElementById('emptyNote').style.display = entries.length? 'none':'block';
-  entries.forEach(([point, data])=>{
-    const tr = document.createElement('tr');
-    const wetBtn = (data.canWet && !data.wetDone) ? `<button class="wet-btn" data-wet="${point}">Prova a umido</button>` : '';
-    tr.innerHTML = `<td>${data.toolName}</td><td>${pointLabel(point)}</td><td>${data.value}${wetBtn}</td><td><span class="pill ${data.ok?'ok':'bad'}">${data.ok?'nella norma':'fuori norma'}</span></td>`;
-    body.appendChild(tr);
-    if(data.wetDone){
-      const tr2 = document.createElement('tr'); tr2.className='wet-row';
-      tr2.innerHTML = `<td>(a umido)</td><td>${pointLabel(point)}</td><td>${data.wetValue}</td><td><span class="pill ${data.wetOk?'ok':'bad'}">${data.wetOk?'nella norma':'fuori norma'}</span></td>`;
-      body.appendChild(tr2);
-    }
-  });
-  body.querySelectorAll('[data-wet]').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      const point = btn.dataset.wet;
-      const ov = state.currentFault.overrides[point];
-      const wet = (ov && ov.wet) ? ov.wet : {value: state.measured[point].value, ok:state.measured[point].ok};
-      state.measured[point].wetDone = true;
-      state.measured[point].wetValue = wet.value;
-      state.measured[point].wetOk = wet.ok;
-      renderReadings();
-    });
-  });
-}
-function pointLabel(point){
-  if(point==='oil-pressure') return 'Mandata olio';
-  if(point==='head-flatness') return 'Planarit\u00e0 testata';
-  if(point==='crank-axial') return 'Gioco assiale';
-  const [type,n] = point.split('-');
-  return type==='valve' ? `Valvole cil. ${n}` : `Candela cil. ${n}`;
-}
-function renderProgress(){
-  const row = document.getElementById('progressRow'); row.innerHTML='';
-  faults.forEach(f=>{
-    const d = document.createElement('div');
-    d.className = 'progress-dot' + (state.solved.includes(f.id) ? ' solved' : '');
-    d.title = f.label; row.appendChild(d);
-  });
-}
-
-/* ========================= INTERAZIONE SCENA ========================= */
-const svg = document.getElementById('engine');
-const tooltip = document.getElementById('tooltip');
-svg.addEventListener('click', (e)=>{
-  const mp = e.target.closest('.measure-point');
-  if(mp){ handleMeasureClick(mp); return; }
-  const comp = e.target.closest('.component');
-  if(comp) showInfo(comp, e);
-});
-svg.addEventListener('mousemove', (e)=>{
-  if(tooltip.style.display==='block'){ tooltip.style.left=(e.pageX+14)+'px'; tooltip.style.top=(e.pageY+10)+'px'; }
-});
-document.addEventListener('click', (e)=>{ if(!e.target.closest('#engine')) tooltip.style.display='none'; });
-function showInfo(comp, evt){
-  const info = componentInfo[comp.dataset.info]; if(!info) return;
-  tooltip.innerHTML = `<b>${info.name}</b>${info.text}`;
-  tooltip.style.display='block'; tooltip.style.left=(evt.pageX+14)+'px'; tooltip.style.top=(evt.pageY+10)+'px';
-}
-function handleMeasureClick(mp){
-  const point = mp.dataset.point, toolReq = mp.dataset.tool;
-  if(state.measured[point]) return;
-  if(!state.selectedTool){ flashHint('Seleziona prima uno strumento dal banco a destra.'); return; }
-  if(state.selectedTool !== toolReq){ flashHint(`${tools.find(t=>t.id===state.selectedTool).name} non \u00e8 lo strumento adatto per questo punto.`); return; }
-  const reading = getReading(point);
-  const toolName = tools.find(t=>t.id===toolReq).name;
-  const canWet = toolReq==='compressimetro';
-  state.measured[point] = {value:reading.value, ok:reading.ok, toolName, canWet:!!canWet, wetDone:false};
-  renderReadings(); renderMeasurePoints();
-}
-function flashHint(msg){
-  const el = document.getElementById('toolHint'); const old = el.textContent;
-  el.style.color='var(--bad)'; el.textContent=msg;
-  setTimeout(()=>{el.style.color='';el.textContent=old;},1800);
-}
-
-/* ========================= DIAGNOSI ========================= */
-document.getElementById('confirmBtn').addEventListener('click', ()=>{
-  const choice = diagSelect.value; const box = document.getElementById('feedbackBox');
-  if(!choice){ flashHint('Seleziona una diagnosi prima di confermare.'); return; }
-  const fault = state.currentFault; const correct = choice === fault.id;
-  box.className = 'feedback show ' + (correct?'correct':'wrong');
-  box.innerHTML = `<h3>${correct?'Diagnosi corretta':'Diagnosi non corretta'}</h3><div>${fault.explanation}</div><div class="interv"><b>Intervento consigliato:</b> ${fault.intervention}</div>`;
-  if(correct && !state.solved.includes(fault.id)){
-    state.solved.push(fault.id);
-    try{ localStorage.setItem('engineSim_solved_v2', JSON.stringify(state.solved)); }catch(e){}
-    renderProgress();
-  }
-});
-document.getElementById('newCaseBtn').addEventListener('click', ()=>{ startCase(pickFault(state.currentFault && state.currentFault.id)); });
-
-/* ========================= TIMER ========================= */
-function tick(){
-  if(!state.startTime) return;
-  const s = Math.floor((Date.now()-state.startTime)/1000);
-  const mm=String(Math.floor(s/60)).padStart(2,'0'), ss=String(s%60).padStart(2,'0');
-  const box = document.getElementById('timerBox'); box.textContent = `${mm}:${ss}`;
-  box.classList.toggle('amber', s>=720 && s<900); box.classList.toggle('red', s>=900);
-}
-setInterval(tick, 1000);
-
-/* ========================= SCANNER DIAGNOSTICO (stile Texa) ========================= */
-const scanBtn = document.getElementById('scanBtn');
-const scanPanel = document.getElementById('scanPanel');
-const scanDot = document.getElementById('scanDot');
-const scanStatusText = document.getElementById('scanStatusText');
-const dtcList = document.getElementById('dtcList');
-const liveGrid = document.getElementById('liveGrid');
-let liveAnimHandle = null;
-const chanBuffers = {};
-
-const CHANNELS = [
-  {key:'rpm', label:'Regime motore', unit:'giri/min', fmt:v=>Math.round(v)},
-  {key:'oilP', label:'Pressione olio', unit:'bar', fmt:v=>v.toFixed(2)},
-  {key:'coolant', label:'Temp. liquido', unit:'\u00b0C', fmt:v=>v.toFixed(1)},
-  {key:'vib', label:'Vibrazione strutturale', unit:'mm/s', fmt:v=>v.toFixed(2)}
-];
-const DIESEL_CHANNELS = [
-  {key:'rail', label:'Pressione rail', unit:'bar', fmt:v=>Math.round(v)},
-  {key:'trim', label:'Trim iniettore (cil. max scarto)', unit:'%', fmt:v=>v.toFixed(1)}
-];
-
-function sampleChannel(key, t, fault){
-  const s = fault.sim || {};
-  switch(key){
-    case 'rpm': {
-      let base = 820 + Math.sin(t*1.3)*4;
-      if(s.misfireCyl){
-        const freq = base/120; // Hz, un evento di combustione per cilindro ogni 2 giri
-        const phase = (t*freq) % 1;
-        const pulse = Math.pow(Math.max(0, Math.cos(phase*2*Math.PI)), 10);
-        base -= pulse * (s.misfireAmp||0);
-      }
-      return base + (Math.random()-0.5)*2;
-    }
-    case 'oilP': {
-      const eff = s.oilPumpEff!=null ? s.oilPumpEff : 1;
-      const rpmNow = sampleChannel('rpm', t, fault);
-      let p = eff*(0.6 + 1.5*rpmNow/1000);
-      if(s.oilDrop && (t%9)>7) p *= (1 - s.oilDrop); // cali momentanei (filtro intasato)
-      return Math.max(0, p + (Math.random()-0.5)*0.05);
-    }
-    case 'coolant': {
-      const mode = s.coolantMode || 'normal';
-      if(mode==='overheat'){ return Math.min(128, 88 + (s.coolantRiseRate||1.5)*t); }
-      if(mode==='undertemp'){ return Math.min(68, 20 + 6*t); }
-      if(mode==='conditional'){ const cyc = (t%40); return cyc<28 ? 88+Math.random()*1 : Math.min(118, 88+(s.coolantRiseRate||1.5)*(cyc-28)); }
-      return Math.min(90, 20 + 8*t) + (Math.random()-0.5)*0.6;
-    }
-    case 'vib': {
-      const lvl = s.vibLevel!=null ? s.vibLevel : 1.0;
-      return Math.max(0, lvl + Math.sin(t*9)*lvl*0.15 + (Math.random()-0.5)*0.15);
-    }
-    case 'rail': {
-      const target = 1650; const deficit = s.railDeficitBar||0;
-      return target - deficit + (Math.random()-0.5)*15;
-    }
-    case 'trim': {
-      if(!s.injectorBadCyl) return (Math.random()-0.5)*2;
-      return (s.injectorTrimPct||0) + (Math.random()-0.5)*1.5;
-    }
-  }
-  return 0;
-}
-
-function phaseOffsetNow(t, fault){
-  const s = fault.sim || {};
-  const target = s.phaseOffsetDeg || 0;
-  return target + (Math.random()-0.5)*0.6;
-}
-
-scanBtn.addEventListener('click', startScan);
-document.getElementById('disconnectBtn').addEventListener('click', stopScan);
-
-function startScan(){
-  state.scanConnected = true;
-  scanBtn.style.display='none'; scanPanel.style.display='block';
-  scanDot.classList.add('on'); scanStatusText.textContent = 'Collegato \u2014 centralina motore';
-  const fault = state.currentFault;
-  dtcList.innerHTML = fault.dtc.length
-    ? fault.dtc.map(d=>`<div class="dtc-item"><span class="code">${d.code}</span>${d.desc}</div>`).join('')
-    : `<div class="dtc-none">Nessun codice guasto memorizzato \u2014 il sintomo potrebbe avere causa puramente meccanica.</div>`;
-
-  const chans = CHANNELS.concat(fault.fuel==='diesel' ? DIESEL_CHANNELS : []);
-  liveGrid.innerHTML = '';
-  chans.forEach(c=>{
-    chanBuffers[c.key] = new Array(60).fill(null);
-    const div = document.createElement('div'); div.className='live-chan';
-    div.innerHTML = `<div class="lbl"><span>${c.label}</span><span class="val" id="val-${c.key}">\u2014 ${c.unit}</span></div><canvas id="cv-${c.key}" width="300" height="56"></canvas>`;
-    liveGrid.appendChild(div);
-  });
-  const phaseDiv = document.createElement('div'); phaseDiv.className='phase-wrap';
-  phaseDiv.innerHTML = `<canvas id="cv-phase" width="90" height="90"></canvas><div class="phase-info">Correlazione camme / manovellismo<br><b id="val-phase">0,0\u00b0</b> di sfasamento</div>`;
-  liveGrid.appendChild(phaseDiv);
-
-  const start = performance.now();
-  function frame(now){
-    if(!state.scanConnected) return;
-    const t = (now-start)/1000;
-    chans.forEach(c=>{
-      const v = sampleChannel(c.key, t, fault);
-      const buf = chanBuffers[c.key]; buf.push(v); buf.shift();
-      const valEl = document.getElementById('val-'+c.key); if(valEl) valEl.textContent = c.fmt(v)+' '+c.unit;
-      drawSpark(document.getElementById('cv-'+c.key), buf);
-    });
-    const off = phaseOffsetNow(t, fault);
-    document.getElementById('val-phase').textContent = off.toFixed(1)+'\u00b0';
-    drawPhase(document.getElementById('cv-phase'), t, off);
-    liveAnimHandle = requestAnimationFrame(frame);
-  }
-  liveAnimHandle = requestAnimationFrame(frame);
-}
-function stopScan(){
-  state.scanConnected = false;
-  if(liveAnimHandle) cancelAnimationFrame(liveAnimHandle);
-  scanBtn.style.display='block'; scanPanel.style.display='none';
-  scanDot.classList.remove('on'); scanStatusText.textContent='Non collegato alla centralina';
-}
-function drawSpark(canvas, buf){
-  if(!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const w=canvas.width, h=canvas.height;
-  ctx.clearRect(0,0,w,h);
-  const vals = buf.filter(v=>v!=null);
-  if(vals.length<2) return;
-  const min = Math.min(...vals), max = Math.max(...vals);
-  const range = (max-min)||1;
-  ctx.strokeStyle = '#7fd4c1'; ctx.lineWidth=1.6; ctx.beginPath();
-  buf.forEach((v,i)=>{
-    if(v==null) return;
-    const x = (i/(buf.length-1))*w;
-    const y = h - ((v-min)/range)*(h-8) - 4;
-    i===0 || buf[i-1]==null ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
-  });
-  ctx.stroke();
-}
-function drawPhase(canvas, t, offsetDeg){
-  if(!canvas) return;
-  const ctx = canvas.getContext('2d'); const w=canvas.width, h=canvas.height;
-  ctx.clearRect(0,0,w,h);
-  const cx=w/2, cy=h/2, r=34;
-  ctx.strokeStyle='#2c3b48'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke();
-  const baseAngle = t*1.2; // rotazione lenta per leggibilit\u00e0
-  // manovellismo (riferimento)
-  const a1 = baseAngle;
-  ctx.fillStyle='#5fa8d6';
-  ctx.beginPath(); ctx.arc(cx+Math.cos(a1)*r, cy+Math.sin(a1)*r, 4.5, 0, Math.PI*2); ctx.fill();
-  // camme (con offset)
-  const a2 = baseAngle + offsetDeg*Math.PI/180;
-  ctx.fillStyle='#f2a541';
-  ctx.beginPath(); ctx.arc(cx+Math.cos(a2)*r, cy+Math.sin(a2)*r, 4.5, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle='#93a6b5'; ctx.font='9px IBM Plex Mono'; ctx.textAlign='center';
-  ctx.fillText('manov.', cx, cy+r+14);
-}
-
-/* ========================= AVVIO ========================= */
-startCase(pickFault(null));
+try {
+  $('kind').value = S.kind; $('fuel').value = S.diesel ? 'd' : 'b'; $('mode').value = S.mode; document.body.classList.toggle('exam', S.mode === 'exam');
+  await new Promise(r => setTimeout(r, 30)); scene = new Scene3D(cv); fillCases(); newCase(); drawDots(); scene.jump('car'); $('load').hidden = true; requestAnimationFrame(frame);
+  window.banco = { S, get sim() { return sim; }, get fault() { return fault; }, scene, newCase, setView, measure, ignition, togglePart };
+} catch (e) { console.error(e); $('load').textContent = 'Questo computer non riesce a mostrare la grafica 3D. Prova con Chrome, Edge o Safari aggiornati e controlla che l\'accelerazione grafica sia attiva.'; }
