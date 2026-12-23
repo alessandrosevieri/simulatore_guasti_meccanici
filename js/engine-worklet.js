@@ -36,6 +36,12 @@ class EngineVoice extends AudioWorkletProcessor {
       const f = this.r / 60;
       if (p.whir) s += p.whir * .16 * Math.sin(2 * Math.PI * (this.wp = ((this.wp || 0) + f * 21 / sampleRate) % 1)) * (1 + .5 * Math.sin(this.t * 9)) + p.whir * wn * .05;
       if (p.squeal) s += p.squeal * .16 * Math.sin(2 * Math.PI * (this.sp = ((this.sp || 0) + (1900 + this.r * .25) / sampleRate) % 1)) * Math.max(0, .5 + .5 * Math.sin(2 * Math.PI * (this.sq = ((this.sq || 0) + f / sampleRate) % 1)));
+      const fo = (p.nout || 0) / 60, fi = (p.nin || 0) / 60;
+      if (p.whine && fo > 1) s += p.whine * .22 * Math.min(1, fo / 20) * Math.sin(2 * Math.PI * (this.gp = ((this.gp || 0) + fo * 17 / sampleRate) % 1));
+      if (p.bear && fi > 2) s += p.bear * .5 * this.w * (1 + Math.sin(2 * Math.PI * (this.bp = ((this.bp || 0) + fi * 5.4 / sampleRate) % 1))) + p.bear * .09 * Math.sin(2 * Math.PI * (this.bq = ((this.bq || 0) + fi * 9 / sampleRate) % 1));
+      if (p.tooth && fo > .5) { this.tp = (this.tp || 0) + fo / 4 / sampleRate; if (this.tp >= 1) { this.tp -= 1; this.R.knock.y1 += .9; this.R.tick.y1 += .8; } }
+      if (p.grind) s += wn * .5 * (Math.sin(2 * Math.PI * (this.gr = ((this.gr || 0) + 95 / sampleRate) % 1)) > .1 ? 1 : .15);
+      if (p.rpm < 60 && (p.nout > 5 || p.grind)) { o[i] = Math.tanh(s * .42) * p.gain * .7; continue; }
       o[i] = Math.tanh(s * .42) * this.g * .7;
     }
     for (let c = 1; c < out[0].length; c++) out[0][c].set(o);

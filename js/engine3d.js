@@ -44,7 +44,7 @@ export function bolt(at, dir, r, parent) {
 }
 
 // involucro convesso di più pulegge: dà il percorso di una cinghia. circles: [y, z, r]
-function hull(circles, extra = 0) {
+export function hull(circles, extra = 0) {
   const pts = []; circles.forEach(([y, z, r]) => { for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; pts.push([z + (r + extra) * Math.cos(a), y + (r + extra) * Math.sin(a)]); } });
   pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -89,6 +89,10 @@ export function buildEngine(kind, diesel) {
   const root = new THREE.Group(), pts = {}, spin = [], pistons = [], valves = [], lifters = [];
   const layer = { front: new THREE.Group(), cut: new THREE.Group(), manifolds: new THREE.Group(), bay: new THREE.Group(), timingBelt: new THREE.Group(), timingCover: new THREE.Group(), acc: new THREE.Group() };
   Object.values(layer).forEach(g => root.add(g));
+  const mv = [];                                   // pezzi smontabili: gruppo, identificativo, spostamento nell'esploso
+  const part = (id, parent, x, y, z) => { const g = new THREE.Group(); parent.add(g); mv.push({ g, id, v: V(x, y, z) }); return g; };
+  const pn = part('pan', root, 0, -1.05, 0), fg = part('filter', layer.front, 0, -.5, 1.3), op = part('oilpump', root, -.62, 0, 0);
+  const ig = part('intake', layer.manifolds, 0, isV ? 3.4 : .5, isV ? 0 : 2.7), eg = [];
   const covers = [], heads = [], headSkins = [], fronts = [layer.front], cuts = [layer.cut];
   const xs = [...Array(pb)].map((_, i) => (i - (pb - 1) / 2) * PITCH);
   const anchor = (id, parent, p) => { const o = new THREE.Object3D(); o.position.copy(p); parent.add(o); pts[id] = o; };
@@ -111,22 +115,22 @@ export function buildEngine(kind, diesel) {
     }
   }
   /* coppa, filtro, asta */
-  mesh(box(L - .05, .34, 1.9, .1), M.pan, 'oilpan', V(0, -.62, 0), root);
-  mesh(box(L * .62, .62, 1.6, .16), M.pan, 'oilpan', V(L * .1, -.98, 0), root);
-  bolt(V(L * .3, -1.2, .82), V(0, 0, 1), .1, root);
+  mesh(box(L - .05, .34, 1.9, .1), M.pan, 'oilpan', V(0, -.62, 0), pn);
+  mesh(box(L * .62, .62, 1.6, .16), M.pan, 'oilpan', V(L * .1, -.98, 0), pn);
+  bolt(V(L * .3, -1.2, .82), V(0, 0, 1), .1, pn);
   const fx = isV ? .55 : xR - 1.35;
   mesh(cylZ(.36, .16), M.alu, 'oilfilter', V(fx, .1, W + .1), layer.front);
-  mesh(cylZ(.33, .8), M.filter, 'oilfilter', V(fx, .1, W + .55), layer.front);
-  mesh(cylZ(.3, .06), M.filter, 'oilfilter', V(fx, .1, W + .97), layer.front);
+  mesh(cylZ(.33, .8), M.filter, 'oilfilter', V(fx, .1, W + .55), fg);
+  mesh(cylZ(.3, .06), M.filter, 'oilfilter', V(fx, .1, W + .97), fg);
   mesh(cylZ(.1, .3, 6), M.brass, 'oilpump', V(fx - .55, .42, W + .15), layer.front);
   mesh(box(.2, .2, .24, .04), M.plastic, 'oilpump', V(fx - .55, .42, W + .38), layer.front);
   anchor('oil-pressure', root, V(fx - .55, .42, W + .5));
-  mesh(cylX(.36, .2, 40), M.alu, 'oilpump', V(xL + .1, 0, 0), root);
+  mesh(cylX(.36, .2, 40), M.alu, 'oilpump', V(xL + .1, 0, 0), op); mesh(cylX(.27, .24, 9), M.forged, 'oilpump', V(xL + .1, 0, 0), op); mesh(box(.14, .5, .3, .04), M.alu, 'oilpump', V(xL + .12, -.42, 0), op);
   tube([V(xL + .55, .3, W + .06), V(xL + .5, 1.6, W + .16), V(xL + .42, 2.9, 1.28)], .035, M.steel, 'dipstick', layer.front);
   mesh(new THREE.TorusGeometry(.13, .035, 10, 24), M.yellow, 'dipstick', V(xL + .42, 3.05, 1.3), layer.front);
 
   /* albero motore */
-  const crank = new THREE.Group(); root.add(crank);
+  const crankM = part('crank', root, L + 1.5, 0, 0), crank = new THREE.Group(); crankM.add(crank);
   mesh(cylX(.17, L + .5), M.machined, 'crank', V(-.1, 0, 0), crank);
   const pins = [];
   lay.banks.forEach(b => b.cyl.forEach((c, i) => pins.push({ x: xs[i] + b.dx, phi: b.beta - lay.order.indexOf(c) * step })));
@@ -138,7 +142,7 @@ export function buildEngine(kind, diesel) {
     for (const s of isV ? [p.phi && 1] : [-1, 1]) mesh(wg, M.forged, 'crank', V((s || 1) * (isV ? .15 : .22) + .042, 0, 0), g);
   }
   /* volano */
-  const fly = new THREE.Group(); fly.position.x = xR + .26; crank.add(fly);
+  const fly = new THREE.Group(); fly.position.x = xR + .26; part('flywheel', crank, 1.3, 0, 0).add(fly);
   mesh(cylX(.98, .16, 72), M.machined, 'flywheel', null, fly); mesh(cylX(1.03, .08, 72), M.gear, 'flywheel', V(-.05, 0, 0), fly);
   mesh(cylX(.35, .2, 40), M.forged, 'flywheel', V(.02, 0, 0), fly);
   for (let i = 0; i < 6; i++) bolt(V(.13, Math.cos(i * 60 * D) * .24, Math.sin(i * 60 * D) * .24), V(1, 0, 0), .05, fly);
@@ -163,13 +167,14 @@ export function buildEngine(kind, diesel) {
     for (const s of [-1, 1]) { const g = s > 0 ? front : bank; for (let i = 0; i < pb; i++) mesh(cylZ(.13, .05), M.steel, 'block', V(xs[i], 1.75, s * .94), g); mesh(box(L - .2, .08, .08, .02), M.iron, 'block', V(0, 2.42, s * .95), g); }
 
     /* pistoni e bielle */
+    const pz = isV && b.beta < 0 ? -3 : isV ? 3 : 2.6, ba = -b.beta * D, pg = part('pistons', bank, 0, -.3 * Math.cos(ba) - pz * Math.sin(ba), -.3 * Math.sin(ba) + pz * Math.cos(ba));
     b.cyl.forEach((c, i) => {
-      const p = new THREE.Group(); p.position.x = xs[i]; bank.add(p);
+      const p = new THREE.Group(); p.position.x = xs[i]; pg.add(p);
       mesh(cyl(BORE - .014, .5, 40), M.piston, 'piston', V(0, .02, 0), p);
       for (let k = 0; k < 3; k++) mesh(cyl(BORE - .006, k === 2 ? .045 : .028, 40), k === 2 ? M.steel : M.forged, 'piston', V(0, .2 - k * .075, 0), p);
       if (diesel) mesh(cyl(.17, .02, 28), M.dark, 'piston', V(0, .272, 0), p); else for (const z of [-.18, .18]) mesh(cyl(.13, .012, 24), M.dark, 'piston', V(0, .27, z), p);
       mesh(cylX(.085, .6), M.machined, 'piston', V(0, -.05, 0), p);
-      const r = new THREE.Group(); r.position.x = xs[i]; bank.add(r);
+      const r = new THREE.Group(); r.position.x = xs[i]; pg.add(r);
       mesh(box(.12, ROD - .4, .16, .03), M.forged, 'rod', V(0, ROD / 2, 0), r); mesh(box(.06, ROD - .45, .2, .02), M.forged, 'rod', V(0, ROD / 2, 0), r);
       mesh(cylX(.23, isV ? .16 : .22), M.forged, 'rod', null, r); mesh(cylX(.14, .2), M.forged, 'rod', V(0, ROD, 0), r);
       for (const z of [-.2, .2]) bolt(V(0, -.12, z), V(0, -1, 0), .04, r);
@@ -177,19 +182,19 @@ export function buildEngine(kind, diesel) {
     });
 
     /* testata */
-    const hd = new THREE.Group(); bank.add(hd); heads.push(hd);
+    const hd = part('head', bank, 0, 1.55, 0); heads.push(hd); const vg = part('valves', hd, 0, -1.15, 0), cg = part('cams', hd, 0, 1.2, 0), sg = part('plugs', hd, 0, 1.25, 0);
     mesh(box(L + .02, .035, 1.86, .01), M.gasket, 'head', V(0, DECK + .02, 0), hd);
     const skin = [mesh(box(L, .84, 1.84, .05), M.alu, 'head', V(0, DECK + .46, 0), hd)]; headSkins.push(...skin);
     for (const s of [-1, 1]) { skin.push(mesh(box(L, .28, .1, .03), M.alu, 'head', V(0, DECK + .98, s * .87), hd), mesh(box(.1, .28, 1.7, .03), M.alu, 'head', V(s * (L / 2 - .05), DECK + .98, 0), hd)); headSkins.push(...skin.slice(-2)); }
     for (let i = 0; i <= pb; i++) for (const z of [-.72, .72]) bolt(V(xL + .16 + i * (L - .32) / pb, DECK + .9, z), V(0, 1, 0), .07, hd);
     b.cyl.forEach((c, i) => {
       const off = lay.order.indexOf(c) * step;
-      mesh(cyl(.07, .3, 16), M.steel, 'plug', V(xs[i], DECK + .03, 0), hd); mesh(cyl(.09, .1, 6), M.steel, 'plug', V(xs[i], DECK + .24, 0), hd);
-      mesh(cyl(.055, .5, 16), diesel ? M.steel : M.ceramic, 'plug', V(xs[i], DECK + .54, 0), hd); mesh(cyl(.14, .36, 20, .14), M.alu, 'plug', V(xs[i], DECK + .92, 0), hd);
+      mesh(cyl(.07, .3, 16), M.steel, 'plug', V(xs[i], DECK + .03, 0), sg); mesh(cyl(.09, .1, 6), M.steel, 'plug', V(xs[i], DECK + .24, 0), sg);
+      mesh(cyl(.055, .5, 16), diesel ? M.steel : M.ceramic, 'plug', V(xs[i], DECK + .54, 0), sg); mesh(cyl(.14, .36, 20, .14), M.alu, 'plug', V(xs[i], DECK + .92, 0), hd);
       mesh(cyl(.105, .02, 20), M.dark, 'plug', V(xs[i], DECK + 1.105, 0), hd);
       anchor('sparkplug-' + c, hd, V(xs[i], DECK + 1.2, 0)); anchor('valve-' + c, hd, V(xs[i] + .2, DECK + 1.12, .56));
       for (const s of [-1, 1]) for (const dx of [-.2, .2]) {
-        const v = new THREE.Group(); v.position.set(xs[i] + dx, DECK + .05, s * .2); v.rotation.x = s * TILT; hd.add(v);
+        const v = new THREE.Group(); v.position.set(xs[i] + dx, DECK + .05, s * .2); v.rotation.x = s * TILT; vg.add(v);
         const m = new THREE.Group(); v.add(m);
         mesh(cyl(.05, .07, 28, .155), M.steel, 'valve', V(0, .02, 0), m); mesh(cyl(.028, .82, 12), M.machined, 'valve', V(0, .42, 0), m); mesh(cyl(.125, .16, 28), M.machined, 'valve', V(0, .85, 0), m);
         const sp = []; for (let k = 0; k <= 60; k++) sp.push(V(Math.cos(k / 60 * 10 * Math.PI) * .08, .42 + k / 60 * .36, Math.sin(k / 60 * 10 * Math.PI) * .08));
@@ -200,17 +205,17 @@ export function buildEngine(kind, diesel) {
     const lobe = new THREE.Shape(); lobe.absarc(0, 0, .13, Math.PI * .95, Math.PI * .05 + Math.PI * 2, false); lobe.lineTo(.055, .23); lobe.absarc(0, .215, .057, .2, Math.PI - .2, false); lobe.closePath();
     const lg = new THREE.ExtrudeGeometry(lobe, { depth: .13, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, -.065).rotateY(-Math.PI / 2);
     for (const s of [-1, 1]) {
-      const cam = new THREE.Group(); cam.position.set(0, DECK + 1.07 , s * .52); hd.add(cam);
+      const cam = new THREE.Group(); cam.position.set(0, DECK + 1.07, s * .52); cg.add(cam);
       mesh(cylX(.085, L + .3), M.machined, 'cam', V(-.15, 0, 0), cam);
       b.cyl.forEach((c, i) => { for (const dx of [-.2, .2]) { const l = mesh(lg, M.machined, 'cam', V(xs[i] + dx, 0, 0), cam); l.rotation.x = Math.PI + s * TILT - (lay.order.indexOf(c) * step + (s > 0 ? 470 : 250)) / 2 * D; } });
-      for (let i = 0; i <= pb; i++) { const x = xL + .15 + i * (L - .3) / pb; mesh(box(.12, .14, .34, .03), M.alu, 'cam', V(x, DECK + 1.15, s * .52), hd); }
+      for (let i = 0; i <= pb; i++) { const x = xL + .15 + i * (L - .3) / pb; mesh(box(.12, .14, .34, .03), M.alu, 'cam', V(x, DECK + 1.15, s * .52), cg); }
       spin.push({ o: cam, k: .5, cam: true });
       const a = b.beta * D, y = DECK + 1.07, z = s * .52, Y = y * Math.cos(a) - z * Math.sin(a), Z = y * Math.sin(a) + z * Math.cos(a);
       tCirc.push([Y, Z, .46]); const pl = pulley(.46, .24, M.gear, 'timing', layer.timingBelt, V(tx, Y, Z), true); spin.push({ o: pl, k: .5, cam: true });
     }
 
     /* copritestata con bobine */
-    const cv = new THREE.Group(); hd.add(cv); covers.push(cv);
+    const cv = part('cover', hd, 0, 2.7, 0); covers.push(cv);
     mesh(box(L - .02, .46, 1.8, .13), M.cover, 'cover', V(0, DECK + 1.34, 0), cv); mesh(box(L + .04, .07, 1.88, .02), M.cover, 'cover', V(0, DECK + 1.14, 0), cv);
     for (const z of [-.55, .55]) for (let i = 0; i < 3; i++) mesh(box(L - .5, .04, .06, .015), M.cover, 'cover', V(0, DECK + 1.58, z + (i - 1) * .14), cv);
     mesh(cyl(.2, .14, 24), M.plastic, 'cover', V(xR - .32, DECK + 1.63, -.5), cv); mesh(box(.34, .07, .08, .02), M.plastic, 'cover', V(xR - .32, DECK + 1.73, -.5), cv);
@@ -227,23 +232,24 @@ export function buildEngine(kind, diesel) {
     }
 
     /* collettori */
-    const mf = new THREE.Group(); mf.rotation.copy(bank.rotation); mf.position.copy(bank.position); layer.manifolds.add(mf);
+    const frame = p => { const g = new THREE.Group(); g.rotation.copy(bank.rotation); g.position.copy(bank.position); p.add(g); return g; };
     const ex = isV ? Math.sign(b.beta) : -1;               // lato scarico: esterno nei V, dietro negli in linea
-    mesh(box(L - .15, .5, .09, .03), M.exhaust, 'exhaust', V(0, DECK + .45, ex * .97), mf);
-    for (const x of xs) tube([V(x, DECK + .45, ex * .95), V(x * .92, DECK + .42, ex * 1.35), V(x * .55, DECK - .3, ex * 1.6), V(x * .12, DECK - 1.25, ex * 1.55)], .165, M.exhaust, 'exhaust', mf);
-    mesh(cyl(.3, .5, 32, .2), M.exhaust, 'exhaust', V(0, DECK - 1.5, ex * 1.55), mf);
+    const mE = frame(part('exhaust', layer.manifolds, 0, 0, ex * 2.5)), mI = frame(ig);
+    mesh(box(L - .15, .5, .09, .03), M.exhaust, 'exhaust', V(0, DECK + .45, ex * .97), mE);
+    for (const x of xs) tube([V(x, DECK + .45, ex * .95), V(x * .92, DECK + .42, ex * 1.35), V(x * .55, DECK - .3, ex * 1.6), V(x * .12, DECK - 1.25, ex * 1.55)], .165, M.exhaust, 'exhaust', mE);
+    mesh(cyl(.3, .5, 32, .2), M.exhaust, 'exhaust', V(0, DECK - 1.5, ex * 1.55), mE);
     if (!isV) {
-      for (const x of xs) { mesh(box(.5, .46, .1, .04), M.plastic, 'intake', V(x, DECK + .45, .98), mf); tube([V(x, DECK + .45, 1), V(x, DECK + .5, 1.35), V(x, DECK + .95, 1.75), V(x, DECK + .55, 2.12), V(x, DECK + .1, 1.95)], .18, M.plastic, 'intake', mf); }
-      const pl = mesh(new THREE.CapsuleGeometry(.33, L - .7, 8, 28).rotateZ(Math.PI / 2), M.plastic, 'intake', V(.05, DECK + .02, 1.85), mf); pl.scale.set(1, .95, 1.05);
+      for (const x of xs) { mesh(box(.5, .46, .1, .04), M.plastic, 'intake', V(x, DECK + .45, .98), mI); tube([V(x, DECK + .45, 1), V(x, DECK + .5, 1.35), V(x, DECK + .95, 1.75), V(x, DECK + .55, 2.12), V(x, DECK + .1, 1.95)], .18, M.plastic, 'intake', mI); }
+      const pl = mesh(new THREE.CapsuleGeometry(.33, L - .7, 8, 28).rotateZ(Math.PI / 2), M.plastic, 'intake', V(.05, DECK + .02, 1.85), mI); pl.scale.set(1, .95, 1.05);
     }
   });
   let throttle = V(xR + .1, DECK + .02, 1.85);
   if (isV) {
-    const y = 4.55; mesh(new THREE.CapsuleGeometry(.42, L - .7, 8, 28).rotateZ(Math.PI / 2), M.plastic, 'intake', V(0, y, 0), layer.manifolds).scale.set(1, .7, 1.4);
-    for (const b of lay.banks) for (const x of xs) { const a = b.beta * D, s = Math.sign(b.beta), f = (yy, zz) => V(x + b.dx, yy * Math.cos(a) - zz * Math.sin(a), yy * Math.sin(a) + zz * Math.cos(a)); tube([f(DECK + .5, -s * .9), f(DECK + .7, -s * 1.2), V(x + b.dx, 3.9, s * .12), V(x + b.dx, y, s * .2)], .17, M.plastic, 'intake', layer.manifolds); }
+    const y = 4.55; mesh(new THREE.CapsuleGeometry(.42, L - .7, 8, 28).rotateZ(Math.PI / 2), M.plastic, 'intake', V(0, y, 0), ig).scale.set(1, .7, 1.4);
+    for (const b of lay.banks) for (const x of xs) { const a = b.beta * D, s = Math.sign(b.beta), f = (yy, zz) => V(x + b.dx, yy * Math.cos(a) - zz * Math.sin(a), yy * Math.sin(a) + zz * Math.cos(a)); tube([f(DECK + .5, -s * .9), f(DECK + .7, -s * 1.2), V(x + b.dx, 3.9, s * .12), V(x + b.dx, y, s * .2)], .17, M.plastic, 'intake', ig); }
     throttle = V(xR + .15, y, 0);
   }
-  mesh(cylX(.27, .3), M.alu, 'intake', throttle, layer.manifolds); mesh(box(.24, .5, .34, .05), M.plastic, 'intake', throttle.clone().add(V(0, -.3, .1)), layer.manifolds);
+  mesh(cylX(.27, .3), M.alu, 'intake', throttle, ig); mesh(box(.24, .5, .34, .05), M.plastic, 'intake', throttle.clone().add(V(0, -.3, .1)), ig);
 
   /* distribuzione */
   const cp = pulley(.23, .24, M.gear, 'timing', layer.timingBelt, V(tx, 0, 0), true); spin.push({ o: cp, k: 1 });
@@ -272,7 +278,7 @@ export function buildEngine(kind, diesel) {
 
   /* termostato e cambio (presenti solo in vettura) */
   const th = isV ? V(xR + .22, 3.05, 1.5) : V(xR + .22, 3.1, .35);
-  mesh(box(.4, .42, .42, .1), M.alu, 'thermostat', th, layer.manifolds); mesh(cylZ(.2, .34), M.alu, 'thermostat', th.clone().add(V(.05, .05, .3)), layer.manifolds);
+  mesh(box(.4, .42, .42, .1), M.alu, 'thermostat', th, ig); mesh(cylZ(.2, .34), M.alu, 'thermostat', th.clone().add(V(.05, .05, .3)), ig);
   mesh(cylX(1.12, .5, 48, 1.18), M.alu, 'gearbox', V(xR + .45, -.05, 0), layer.bay);
   mesh(cylX(.8, .9, 40, 1.08), M.alu, 'gearbox', V(xR + 1.1, -.1, -.1), layer.bay); mesh(box(1.3, 1.5, 1.5, .25), M.alu, 'gearbox', V(xR + 1.6, -.15, -.2), layer.bay);
   mesh(cylX(.62, .5, 36), M.alu, 'gearbox', V(xR + 2.35, -.1, -.15), layer.bay); mesh(cylX(.55, 1.2, 36), M.alu, 'gearbox', V(xR + .9, -.7, -1.1), layer.bay);
@@ -285,17 +291,38 @@ export function buildEngine(kind, diesel) {
   for (const x of [-L / 2 + .1, L / 2 - .1]) mesh(box(.16, .12, 3.1, .03), M.stand, null, V(x, -.5, 0), stand);
 
   anchor('head-flatness', heads[0], V(0, DECK, .92));
+  mv.push({ g: layer.acc, id: 'acc', v: V(-2.7, 0, 0) }, { g: layer.timingBelt, id: 'timing', v: V(-.95, 0, 0) }, { g: layer.timingCover, id: 'timingcover', v: V(-1.75, 0, 0) });
 
   /* ---------- aggiornamento ---------- */
-  const st = { cover: true, head: true, section: false, bench: false }; let coverY = 0, headY = 0;
+  const st = { cover: true, head: true, section: false, bench: false }, off = new Set(), amt = {};
+  const parts = [
+    ['acc', 'Cinghia servizi, alternatore e pompa acqua', [], 'Prima di togliere la cinghia segna il senso di rotazione.'],
+    ['intake', 'Collettore di aspirazione', [], 'Chiudi i condotti con nastro: nulla deve cadere nei cilindri.'],
+    ['exhaust', 'Collettore di scarico', [], 'Solo a motore freddo. La guarnizione va sostituita al rimontaggio.'],
+    ['cover', 'Copritestata', isV ? ['intake'] : [], 'Scollega le bobine o gli iniettori, poi svita in ordine incrociato.'],
+    ['plugs', diesel ? 'Iniettori' : 'Candele', ['cover'], diesel ? 'Tieni gli iniettori in ordine di cilindro: hanno una taratura propria.' : 'Osserva il colore degli elettrodi: racconta come brucia ogni cilindro.'],
+    ['timingcover', 'Carter della distribuzione', ['acc', 'cover'], 'Per sfilarlo bisogna prima togliere la puleggia dell\'albero motore.'],
+    ['timing', 'Cinghia di distribuzione e pulegge', ['timingcover'], 'Porta il cilindro 1 al punto morto superiore e blocca gli alberi con gli attrezzi di fase.'],
+    ['cams', 'Alberi a camme', ['timing'], 'Allenta i supporti poco alla volta, per non piegare gli alberi.'],
+    ['head', 'Testata', ['intake', 'exhaust', 'cams'], 'Allenta le viti dall\'esterno verso il centro, in più passaggi. Le viti a snervamento non si riutilizzano.'],
+    ['valves', 'Valvole e molle', ['head'], 'Serve il premimolle. Ogni valvola torna nella sua sede.'],
+    ['filter', 'Filtro olio', [], 'Scarica prima l\'olio in un contenitore: è un rifiuto pericoloso.'],
+    ['pan', 'Coppa olio', ['filter'], 'Controlla se sul fondo ci sono residui metallici.'],
+    ['oilpump', 'Pompa olio', ['pan', 'timing'], 'Controlla con lo spessimetro il gioco tra ingranaggi e corpo.'],
+    ['pistons', 'Pistoni e bielle', ['head', 'pan'], 'Numera bielle e cappelli: non vanno scambiati. I pistoni si sfilano dall\'alto.'],
+    ['flywheel', 'Volano', [], 'Blocca il volano prima di svitare. Le viti vanno sostituite.'],
+    ['crank', 'Albero motore', ['pistons', 'flywheel', 'oilpump'], 'Togli i cappelli di banco in ordine e misura i perni con il micrometro.']
+  ].map(([id, name, deps, note]) => ({ id, name, deps, note }));
   const api = {
-    group: root, pts, lay, length: L, throttle, thermo: th.clone().add(V(.05, .05, .47)), pump: V(ax + .4, wp[0] - .25, wp[1] - .3), st,
+    group: root, pts, lay, length: L, throttle, thermo: th.clone().add(V(.05, .05, .47)), pump: V(ax + .4, wp[0] - .25, wp[1] - .3), st, parts, off,
+    reach: () => off.has('crank') ? L * 2 + 5 : off.size > 1 ? L + 5 : L + 1.5, shift: () => off.has('crank') ? L * .55 : 0,
+    setOff(id, v) { v ? off.add(id) : off.delete(id); st.cover = !off.has('cover'); st.head = !off.has('head'); api.set({}); },
     set(o) {
-      Object.assign(st, o); const sec = st.section, hOn = st.head;
+      Object.assign(st, o); const sec = st.section, H = id => sec && !off.has(id);
       fronts.forEach(g => g.visible = !sec); cuts.forEach(g => g.visible = sec);
-      layer.manifolds.visible = !sec && hOn; layer.bay.visible = !st.bench; layer.acc.visible = !sec; stand.visible = st.bench;
-      layer.timingBelt.visible = hOn; layer.timingCover.visible = hOn && st.cover && !sec;
-      headSkins.forEach(m => m.material = sec ? M.ghost : M.alu); headSkins.forEach(m => m.castShadow = !sec);
+      ig.visible = !H('intake'); mv.forEach(m => { if (m.id === 'exhaust') m.g.visible = !H('exhaust'); }); layer.acc.visible = !H('acc');
+      layer.bay.visible = !st.bench; stand.visible = st.bench; layer.timingCover.visible = !H('timingcover') && (st.bench || st.cover);
+      headSkins.forEach(m => { m.material = sec ? M.ghost : M.alu; m.castShadow = !sec; });
     },
     update(crankDeg, dt, phase, vib) {
       const th = crankDeg * D; crank.rotation.x = th;
@@ -307,9 +334,8 @@ export function buildEngine(kind, diesel) {
       for (const v of valves) { let a = (((crankDeg - phase - v.off - v.c) % 720) + 1080) % 720 - 360; v.m.position.y = Math.abs(a) < 115 ? -.1 * Math.pow(Math.cos(a / 115 * Math.PI / 2), 2) : 0; }
       M.timingBelt.map.offset.x = -crankDeg * D * .23 * 9 % 1; M.accBelt.map.offset.x = -crankDeg * D * .42 * 9 % 1;
       const k = 1 - Math.exp(-dt * 5);
-      coverY += ((st.cover ? 0 : 1) - coverY) * k; headY += ((st.head ? 0 : 1) - headY) * k;
-      covers.forEach(c => { c.position.y = coverY * 2.2; c.visible = coverY < .93; });
-      heads.forEach(h => h.position.y = headY * 1.15);
+      for (const m of mv) { const a = amt[m.id] ?? 0; m.g.position.copy(m.v).multiplyScalar(a); if (m.id === 'cover') m.g.visible = st.bench || a < .9; }
+      for (const m of parts) { const t = off.has(m.id) ? 1 : 0, a = amt[m.id] ?? 0; amt[m.id] = Math.abs(t - a) < .002 ? t : a + (t - a) * k; }
       root.position.set(Math.sin(crankDeg * .13) * vib * .0015, Math.sin(crankDeg * .21) * vib * .0025, Math.cos(crankDeg * .17) * vib * .002);
     },
     dispose() { root.traverse(o => o.geometry && o.geometry.dispose()); root.removeFromParent(); }

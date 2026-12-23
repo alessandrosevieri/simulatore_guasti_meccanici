@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Banco diagnosi motore</title>
-<meta name="claude:search" content="Simulatore didattico 3D di officina: si apre il cofano di un'auto, si esplora il vano motore, si seziona il motore (3 o 4 cilindri in linea o V6, benzina o diesel) e si cercano 19 guasti meccanici con strumenti di misura e scanner diagnostico. Aspetto da videogioco di simulazione meccanica.">
+<title>Banco diagnosi officina</title>
+<meta name="claude:search" content="Simulatore didattico 3D di officina: si apre il cofano di un'auto, si esplora il vano motore, si studia il motore (3 o 4 cilindri in linea o V6, benzina o diesel) o il cambio (manuale, doppia frizione, automatico, CVT), si smontano pezzo per pezzo e si cercano 33 guasti con strumenti di misura e scanner. Aspetto da videogioco di simulazione meccanica.">
 <link rel="stylesheet" href="css/styles.css">
 <script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js"}}</script>
 </head>
@@ -17,12 +17,16 @@
     <div class="views" id="views" role="group" aria-label="Viste">
       <button data-v="car">Veicolo</button><button data-v="bay">Vano motore</button><button data-v="bench">Motore al banco</button><button data-v="tail">Scarico</button>
     </div>
-    <div class="parts" id="parts" role="group" aria-label="Smontaggio">
-      <button data-p="cover" aria-pressed="false">Smonta copritestata</button><button data-p="head" aria-pressed="false">Solleva testata</button><button data-p="section" aria-pressed="false">Seziona motore</button>
-    </div>
+    <button class="bayc" id="bayCover">Smonta copritestata</button>
+    <div class="strip" id="strip" hidden><details open><summary>Smontaggio</summary><div class="strip-b"><button id="allOff">Smonta tutto</button><button id="allOn">Rimonta tutto</button><button id="sec" aria-pressed="false">Seziona</button></div><ol id="steps"></ol></details></div>
     <div class="info" id="info" hidden><b></b><p></p></div>
     <div class="instr" id="instr" hidden></div>
     <div class="hint" id="hint" role="status" hidden><span></span><button hidden></button></div>
+    <div class="shift" id="shift" hidden>
+      <b id="gearNow">Folle</b><div class="sel" id="sel" role="group" aria-label="Selezione marcia"></div>
+      <label class="thr" id="cluRow"><span>Pedale frizione</span><input type="range" id="clu" min="0" max="100" value="0"></label>
+      <button id="brk" aria-pressed="false">Freno</button>
+    </div>
     <div class="dash">
       <button id="ign" class="ign">Avvia motore</button>
       <label class="thr"><span>Acceleratore</span><input type="range" id="thr" min="0" max="100" value="0" disabled></label>
@@ -35,8 +39,10 @@
   </section>
 
   <aside class="side">
-    <header><h1>Banco diagnosi motore</h1><span id="timer">00:00</span></header>
+    <header><h1>Banco diagnosi</h1><span id="timer">00:00</span></header>
     <div class="setup">
+      <label class="wide">Sistema da riparare<select id="mod"><option value="engine">Motore</option><option value="gear">Cambio</option></select></label>
+      <label class="wide" id="boxRow" hidden>Tipo di cambio<select id="box"></select></label>
       <label>Motore<select id="kind"><option value="i3">3 in linea</option><option value="i4" selected>4 in linea</option><option value="v6">6 a V</option></select></label>
       <label>Alimentazione<select id="fuel"><option value="b">Benzina</option><option value="d">Diesel</option></select></label>
       <label>Caso<select id="caseSel"></select></label>
@@ -48,7 +54,7 @@
     <div class="tab" id="t-tools">
       <div class="tools" id="tools"></div>
       <h2>Rilievi</h2>
-      <p class="empty" id="noRead">Scegli uno strumento, poi clicca sui punti arancioni del motore.</p>
+      <p class="empty" id="noRead">Scegli uno strumento, poi clicca sui punti arancioni sul pezzo.</p>
       <table id="reads" hidden><thead><tr><th>Punto</th><th>Valore</th><th class="esito">Esito</th></tr></thead><tbody></tbody></table>
       <details><summary>Valori di riferimento</summary><dl id="refs"></dl></details>
     </div>

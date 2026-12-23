@@ -3,13 +3,14 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { M, canvasTex } from './materials.js';
 import { buildEngine, tube, clamp } from './engine3d.js';
+import { buildGearbox } from './gearbox3d.js';
 import { buildCar, buildWorkshop, GROUND } from './car3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const VIEWS = {
   car:   { pos: V(20, 9.5, 25), at: V(0, 1.6, -9), min: 14, max: 48 },
   bay:   { pos: V(0, 14.2, 11.6), at: V(0, 1.6, .9), min: 4, max: 26 },
-  bench: { pos: V(-6.4, 5.2, 9.6), at: V(0, 1.3, 0), min: 3.5, max: 24 },
+  bench: { pos: V(-6.4, 5.2, 9.6), at: V(0, 1.3, 0), min: 3.5, max: 34 },
   tail:  { pos: V(17, 5.5, -53), at: V(1.5, 1.6, -30), min: 6, max: 34 }
 };
 export const SLOW = 14;                      // il movimento degli organi è rallentato per essere leggibile
@@ -55,11 +56,14 @@ export class Scene3D {
     clamp(t.clone().add(V(.22, 0, 0)), V(1, 0, 0), .3, h);
     this.markMat = null; this.hover(null);
   }
+  setGearbox(kind) { if (this.box) { this.box.dispose(); this.box = null; } if (kind) { this.box = buildGearbox(kind); this.scene.add(this.box.group); this.box.group.visible = false; } this.hover(null); }
+  get unit() { return this.box || this.engine; }           // organo esaminato al banco
+  frame() { const u = this.unit; if (this.view !== 'bench') return; const d = u.reach() * 1.72 * Math.max(1, 1.2 / this.cam.aspect), dir = this.cam.position.clone().sub(this.ctl.target).normalize(), at = V(u.shift(), this.box ? .5 : 1.5, 0); this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: at.clone().addScaledVector(dir, d), a1: at, q: VIEWS.bench }; }
   jump(v) { const q = VIEWS[v]; this.cam.position.copy(this.fit(q)); this.ctl.target.copy(q.at); this.ctl.minDistance = q.min; this.ctl.maxDistance = q.max; this.ctl.update(); }
   fit(q) { const k = Math.max(1, 1.25 / (this.cam.aspect || 1.5)); return q.pos.clone().sub(q.at).multiplyScalar(k).add(q.at); }
   setView(v, instant) {
-    this.view = v; const q = VIEWS[v], bench = v === 'bench';
-    this.car.group.visible = !bench; this.engine.set({ bench, ...(bench ? {} : { head: true, section: false }) });
+    this.view = v; this.offset(); const q = VIEWS[v], bench = v === 'bench';
+    this.car.group.visible = !bench; this.engine.group.visible = !(bench && this.box); if (this.box) this.box.group.visible = bench; if (!bench) for (const id of [...this.engine.off]) if (id !== 'cover' || this.box) this.engine.setOff(id, false); this.engine.set({ bench, ...(bench ? {} : { section: false }) });
     this.ctl.minDistance = 1; this.ctl.maxDistance = 90;
     const at = bench ? V(this.engine.length > 4 ? 0 : 0, 1.3, 0) : q.at;
     if (instant) this.jump(v); else this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: this.fit(q), a1: at, q };
@@ -72,20 +76,23 @@ export class Scene3D {
   }
   pick(x, y) {
     const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), this.cam);
-    for (const h of this.ray.intersectObjects([this.car.group, this.engine.group].filter(g => g.visible), true)) { let o = h.object, vis = true; for (let p = o; p; p = p.parent) if (!p.visible) vis = false; if (!vis || o.material === M.ghost) continue; return o.userData.info || null; } return null;
+    for (const h of this.ray.intersectObjects([this.car.group, this.engine.group, this.box?.group].filter(Boolean).filter(g => g.visible), true)) { let o = h.object, vis = true; for (let p = o; p; p = p.parent) if (!p.visible) vis = false; if (!vis || o.material === M.ghost) continue; return o.userData.info || null; } return null;
   }
   highlight(id) { if (id === this.hotId) return; this.hover(null); this.hover(id); }
   project(p) { const v = p.isVector3 ? p.clone() : p.getWorldPosition(V(0, 0, 0)); v.project(this.cam); return { x: (v.x + 1) / 2 * this.w, y: (1 - v.y) / 2 * this.h, ok: v.z < 1 }; }
   resize() {
     const p = this.canvas.parentElement; const w = p.clientWidth, h = p.clientHeight; if (!w || !h) return; this.w = w; this.h = h;
-    this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.offset();
   }
+  // al banco sposta il pezzo a destra, per lasciare spazio all'elenco di smontaggio
+  offset() { const s = this.view === 'bench' && this.w > 820 ? 130 : 0; s ? this.cam.setViewOffset(this.w, this.h, -s, 0, this.w, this.h) : this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); }
   update(sim, dt, fault) {
     if (this.canvas.parentElement.clientWidth !== this.w || this.canvas.parentElement.clientHeight !== this.h) this.resize();
     if (this.fly) { const f = this.fly; f.t = Math.min(1, f.t + dt / 1.5); const k = f.t * f.t * (3 - 2 * f.t); this.cam.position.lerpVectors(f.p0, f.p1, k); this.cam.position.y += Math.sin(k * Math.PI) * 1.5; this.ctl.target.lerpVectors(f.a0, f.a1, k); if (f.t === 1) { this.ctl.minDistance = f.q.min; this.ctl.maxDistance = f.q.max; this.fly = null; } }
     this.hoodA += ((this.view === 'bay' ? 1 : 0) - this.hoodA) * (1 - Math.exp(-dt * 2.6)); const c = this.car; c.hood.rotation.x = -this.hoodA * 1.12;
     c.prop.visible = this.hoodA > .9; if (c.prop.visible) { c.hood.updateMatrixWorld(); const to = c.hood.localToWorld(V(-5.6, -.35, 6.4)).sub(c.prop.position); c.rod.scale.y = to.length(); c.prop.quaternion.setFromUnitVectors(V(0, 1, 0), to.normalize()); }
-    this.angle += sim.rpm * 6 * dt / SLOW; this.engine.update(this.angle, dt, fault.sim.phaseOffsetDeg || 0, sim.vib);
+    this.angle += sim.rpm * 6 * dt / SLOW; if (this.engine.group.visible) this.engine.update(this.angle, dt, fault.sim.phaseOffsetDeg || 0, sim.vib);
+    if (this.box?.group.visible) this.box.update(sim, dt, SLOW); if (sim.v !== undefined && this.car.group.visible) for (const [w, s, a] of this.car.wheels) if (a > -5) w.rotation.x += s * sim.v / .31 * dt / 3;
     this.fanA += ((sim.fan ? 14 : 0) - this.fanA) * dt * 1.2; c.fan.rotation.z += this.fanA * dt;
     const run = sim.rpm > 100, col = { blue: 0x7f9fd0, white: 0xffffff, black: 0x17181a }[fault.smoke];
     this.puff(this.smoke, run && c.group.visible, col ?? 0xcfd4d8, c.tail, V(0, .5, -2.2 - sim.throttle * 4), .75, dt, fault.smoke ? (fault.smoke === 'blue' ? .34 + sim.throttle * .3 : .5) : .05);
