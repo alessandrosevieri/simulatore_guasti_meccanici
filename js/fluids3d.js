@@ -3,17 +3,18 @@ import * as THREE from 'three';
 import { M, canvasTex } from './materials.js';
 import { mesh, box, cyl, cylX, cylZ, tube, bolt } from './engine3d.js';
 import { unit, stand } from './chassis3d.js';
+import { buildBrakeCircuit, buildClutch } from './hydra3d.js';
 
 const V = (x, y, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, GR = -3.5, std = o => new THREE.MeshStandardMaterial(o), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const clear = (c, o) => new THREE.MeshPhysicalMaterial({ color: c, transparent: true, opacity: o, roughness: .12, clearcoat: .6, depthWrite: false, side: THREE.DoubleSide });
-export const FLUIDS = { cool: 'Raffreddamento', oil: 'Lubrificazione' };
+export const clear = (c, o) => new THREE.MeshPhysicalMaterial({ color: c, transparent: true, opacity: o, roughness: .12, clearcoat: .6, depthWrite: false, side: THREE.DoubleSide });
+export const FLUIDS = { cool: 'Raffreddamento', oil: 'Lubrificazione', brake: 'Freni con ABS ed ESP', clutch: 'Frizione e comando idraulico' };
 const PG = new THREE.SphereGeometry(1, 10, 8);
 
 /* particelle che scorrono lungo un percorso */
-function stream(parent, pts, n, r, spread = .05) {
+export function stream(parent, pts, n, r, spread = .05) {
   const c = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .5), N = 240, P = c.getSpacedPoints(N), len = c.getLength(), m = new THREE.InstancedMesh(PG.clone(), new THREE.MeshBasicMaterial({ toneMapped: false }), n); m.frustumCulled = false; m.castShadow = false; m.userData.keep = true; parent.add(m);
   const off = Array.from({ length: n }, () => V((Math.random() - .5) * spread * 2, (Math.random() - .5) * spread * 2, (Math.random() - .5) * spread * 2)), ph = Array.from({ length: n }, (_, i) => (i + Math.random() * .6) / n), M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = V(r, r, r), v = V(0, 0), col = new THREE.Color(); let t = 0;
-  return { m, len, tick(speed, color, dt, show = true) { m.visible = show; if (!show) return; t = (t + speed / len * dt) % 1; for (let i = 0; i < n; i++) { const u = (ph[i] + t) % 1, f = u * N, k = Math.floor(f); v.lerpVectors(P[k], P[Math.min(N, k + 1)], f - k).add(off[i]); M4.compose(v, q, s); m.setMatrixAt(i, M4); color(u, col); m.setColorAt(i, col); } m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } };
+  return { m, len, tick(speed, color, dt, show = true) { m.visible = show; if (!show) return; t = ((t + speed / len * dt) % 1 + 1) % 1; for (let i = 0; i < n; i++) { const u = (ph[i] + t) % 1, f = u * N, k = Math.floor(f); v.lerpVectors(P[k], P[Math.min(N, k + 1)], f - k).add(off[i]); M4.compose(v, q, s); m.setMatrixAt(i, M4); color(u, col); m.setColorAt(i, col); } m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } };
 }
 // blu = freddo, arancio = temperatura di esercizio, rosso = surriscaldato
 const HEAT = [[20, 0x2f7fe0], [55, 0x3fb7c9], [75, 0xf0c23c], [92, 0xf07a22], [112, 0xe02a1c]].map(([t, c]) => [t, new THREE.Color(c)]);
@@ -22,12 +23,12 @@ const LO = new THREE.Color(0x6b4414), HI = new THREE.Color(0xffb32e), press = (p
 const finTex = () => canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#8d9497'; g.fillRect(0, 0, w, h); g.fillStyle = '#3c4245'; for (let i = 0; i < 64; i++) g.fillRect(i * 4, 0, 1.7, h); g.fillStyle = '#c9ced0'; for (let i = 0; i < 9; i++) g.fillRect(0, i * 29, w, 7); });
 
 /* tubi: trasparenti per vedere il liquido, oppure con l'aspetto reale */
-function kit(opt) {
+export function kit(opt) {
   const hoses = [], shells = [], glassHose = clear(0xb9d3e0, .2), glassBody = clear(0xc7d2d8, .13);
   const look = real => { for (const [m, r] of hoses) { m.material = real ? r : glassHose; m.castShadow = real; } for (const [m, r] of shells) { m.material = real ? r : glassBody; m.castShadow = real; } opt.streams?.forEach(s => s.m.userData.hide = real); };
   return { hose(pts, r, mat, info, p) { const m = tube(pts, r, mat, info, p); hoses.push([m, mat]); m.material = glassHose; m.castShadow = false; return m; }, shell(geo, mat, info, pos, p) { const m = mesh(geo, mat, info, pos, p); shells.push([m, mat]); m.material = glassBody; m.castShadow = false; return m; }, look };
 }
-const band = (p, at, dir, r) => { const m = mesh(new THREE.TorusGeometry(r, .035, 8, 28), M.steel, 'kclamp', at, p); m.quaternion.setFromUnitVectors(V(0, 0, 1), dir.clone().normalize()); return m; };
+export const band = (p, at, dir, r) => { const m = mesh(new THREE.TorusGeometry(r, .035, 8, 28), M.steel, 'kclamp', at, p); m.quaternion.setFromUnitVectors(V(0, 0, 1), dir.clone().normalize()); return m; };
 
 /* ================= RAFFREDDAMENTO ================= */
 function buildCool() {
@@ -112,4 +113,4 @@ function buildOil() {
     PL.position.x = -open * .32; spr.scale.x = 1 - open * .5; olio.scale.y = .9; olio.material.color.setHex(0xb87a1c); sSuc.tick(sf * (m.s?.pick ? .35 : 1), c1(0), dt, vis('del')); sG.forEach(q => q.tick(sf * 1.4, (k, c) => press(p * k, c), dt, vis('del'))); sMain.tick(f * 1.3, (k, c) => press(p * (1.12 - .15 * k), c), dt, vis('del')); sGal.tick(f, c1(p), dt, vis('del')); sDr.forEach(q => q.tick(f * .6, c1(p * .9), dt, vis('del'))); sJet.forEach(q => q.tick(p > 1.6 ? f * 1.4 : 0, c1(p * .7), dt, vis('del') && p > 1.6)); const hv = run ? clamp(ph * 1.6, 0, 3) : 0; sRis.tick(hv, c1(ph * 2), dt, vis('del')); sCam.tick(hv * .8, c1(ph * 2), dt, vis('del')); sRel.tick(open * 2.5, c1(.4), dt, vis('ret') && open > .05); sBack[0].tick(hv * .7, c1(0), dt, vis('ret') && run); sBack[1].tick(hv * .7, c1(0), dt, vis('ret') && run); sBack.slice(2).forEach(q => q.tick(f * .9, c1(.2), dt, vis('ret') && run));
   }; u.set({}); return u;
 }
-export const buildFluids = k => k === 'oil' ? buildOil() : buildCool();
+export const buildFluids = k => k === 'oil' ? buildOil() : k === 'brake' ? buildBrakeCircuit() : k === 'clutch' ? buildClutch() : buildCool();
