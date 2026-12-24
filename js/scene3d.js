@@ -9,6 +9,8 @@ import { buildCabinUnit } from './cabin3d.js';
 import { buildFluids } from './fluids3d.js';
 import { buildFeed } from './feed3d.js';
 import { buildElec } from './elec3d.js';
+import { buildEmis } from './emis3d.js';
+import { buildTrans } from './trans3d.js';
 import { buildHv } from './hv3d.js';
 import { buildCar, buildWorkshop, GROUND } from './car3d.js';
 
@@ -69,11 +71,11 @@ export class Scene3D {
   }
   setUnit(mod, kind) {
     if (this.box) { this.box.dispose(); this.box = null; } this.mod = mod; this.hover(null); if (mod === 'engine') return;
-    this.box = mod === 'gear' ? buildGearbox(kind) : mod === 'brakes' ? buildBrakes(kind) : mod === 'susp' ? buildSuspension(kind) : mod === 'cabin' ? buildCabinUnit(kind) : mod === 'fluids' ? buildFluids(kind) : mod === 'feed' ? buildFeed(kind) : mod === 'elec' ? buildElec(kind) : mod === 'hv' ? buildHv(kind) : buildExhaust(kind === 'd'); this.boxKind = kind; this.scene.add(this.box.group); this.box.group.visible = false;
+    this.box = mod === 'gear' ? buildGearbox(kind) : mod === 'brakes' ? buildBrakes(kind) : mod === 'susp' ? buildSuspension(kind) : mod === 'cabin' ? buildCabinUnit(kind) : mod === 'fluids' ? buildFluids(kind) : mod === 'feed' ? buildFeed(kind) : mod === 'elec' ? buildElec(kind) : mod === 'hv' ? buildHv(kind) : mod === 'emis' ? buildEmis(kind) : mod === 'trans' ? buildTrans(kind) : buildExhaust(kind === 'd'); this.boxKind = kind; this.scene.add(this.box.group); this.box.group.visible = false;
   }
   // al banco l'organo sta da solo; nelle altre viste freni, sospensioni e scarico sono montati sull'auto
   mount() {
-    const b = this.box, m = this.mod, ch = b && !['gear', 'engine', 'cabin', 'fluids', 'feed', 'elec', 'hv'].includes(m), bench = this.view === 'bench', rear = this.boxKind === 'drum' || this.boxKind === 'rear', on = ch && !bench; this.exh.group.visible = m !== 'exhaust';
+    const b = this.box, m = this.mod, ch = b && !['gear', 'engine', 'cabin', 'fluids', 'feed', 'elec', 'hv', 'emis', 'trans'].includes(m), bench = this.view === 'bench', rear = this.boxKind === 'drum' || this.boxKind === 'rear', on = ch && !bench; this.exh.group.visible = m !== 'exhaust';
     this.under.userData.susR.group.visible = !(on && m === 'susp' && !rear); this.car.wheels.forEach(([w, s, a]) => w.parent.visible = !(on && m !== 'exhaust' && s > 0 && (a < -5) === rear)); if (!b) return; b.group.visible = bench || on;
     if (!ch) return; (on ? this.car.group : this.scene).add(b.group); b.group.position.set(0, 0, 0); if (m === 'exhaust') b.carMode(on); else if (on) b.group.position.set(7.55, -.35, rear ? -26.6 : -1.4); b.set({ bench });
   }

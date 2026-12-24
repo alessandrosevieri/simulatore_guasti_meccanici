@@ -1,10 +1,10 @@
 # Banco diagnosi officina
 
-Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano pezzo per pezzo motore, cambio, freni, sospensioni, scarico, abitacolo, circuiti di acqua, olio e freni, frizione, iniezione, sovralimentazione, avviamento e ricarica, veicoli ibridi ed elettrici e si cercano 143 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
+Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano pezzo per pezzo motore, cambio, freni, sospensioni, scarico, abitacolo, circuiti di acqua, olio e freni, frizione, iniezione, sovralimentazione, avviamento e ricarica, EGR e AdBlue, differenziale e trazione integrale, veicoli ibridi ed elettrici e si cercano 164 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
 
 Motori: 3 in linea, 4 in linea, V6; benzina o diesel.
 Cambi: manuale 5 marce, doppia frizione (DSG), automatico 6 marce, CVT.
-Freni: a disco e a tamburo. Sospensioni: McPherson, quadrilateri e posteriore a ponte torcente. Scarico: benzina (catalizzatore) e diesel (filtro antiparticolato). Abitacolo: climatizzazione, porta e alzacristalli, sterzo. Circuiti con il percorso del liquido visibile: raffreddamento, lubrificazione, freni con ABS ed ESP, frizione idraulica. Iniezione: indiretta, diretta benzina, common rail. Sovralimentazione: turbo a geometria fissa e variabile, compressore volumetrico. Avviamento e ricarica con il percorso della corrente. Elettrico e ibrido, con procedura di messa in sicurezza dell'alta tensione.
+Freni: a disco e a tamburo. Sospensioni: McPherson, quadrilateri e posteriore a ponte torcente. Scarico: benzina (catalizzatore) e diesel (filtro antiparticolato). Abitacolo: climatizzazione, porta e alzacristalli, sterzo. Circuiti con il percorso del liquido visibile: raffreddamento, lubrificazione, freni con ABS ed ESP, frizione idraulica. Iniezione: indiretta, diretta benzina, common rail. Sovralimentazione: turbo a geometria fissa e variabile, compressore volumetrico. Avviamento e ricarica con il percorso della corrente. EGR e AdBlue con catalizzatore SCR. Differenziale aperto e autobloccante, trazione integrale con giunto a controllo elettronico. Elettrico e ibrido, con procedura di messa in sicurezza dell'alta tensione.
 
 ## Tastiera
 
@@ -49,6 +49,8 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/feedfaults.js`, `js/feedsim.js`, `js/feed3d.js`: iniezione e sovralimentazione
 - `js/elecfaults.js`, `js/elecsim.js`, `js/elec3d.js`: avviamento e ricarica
 - `js/hvfaults.js`, `js/hvsim.js`, `js/hv3d.js`: ibrido ed elettrico, messa in sicurezza
+- `js/emisfaults.js`, `js/emissim.js`, `js/emis3d.js`: EGR e AdBlue
+- `js/transfaults.js`, `js/transsim.js`, `js/trans3d.js`: differenziale e trazione integrale
 - `js/cluster.js`: quadro strumenti analogico
 - `js/quotes.js`: tempi, ricambi e preventivo
 - `js/challenge.js`: stanza del docente, verifica e sfida
