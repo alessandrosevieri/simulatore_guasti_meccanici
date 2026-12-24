@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Banco diagnosi officina</title>
-<meta name="claude:search" content="Simulatore didattico 3D di officina: si apre il cofano di un'auto, si esplora il vano motore, si studia il motore (3 o 4 cilindri in linea o V6, benzina o diesel) o il cambio (manuale, doppia frizione, automatico, CVT), i freni, le sospensioni, lo scarico o l'abitacolo, si smontano pezzo per pezzo e si cercano 98 guasti con strumenti di misura e scanner. Verifica con punteggio e preventivo, sfida in classe tra studenti. Aspetto da videogioco di simulazione meccanica.">
+<meta name="claude:search" content="Simulatore didattico 3D di officina: si apre il cofano di un'auto, si esplora il vano motore, si studia il motore (3 o 4 cilindri in linea o V6, benzina o diesel) o il cambio (manuale, doppia frizione, automatico, CVT), i freni, le sospensioni, lo scarico o l'abitacolo, si smontano pezzo per pezzo e si cercano 118 guasti con strumenti di misura e scanner. Verifica con punteggio e preventivo, sfida in classe tra studenti. Aspetto da videogioco di simulazione meccanica.">
 <link rel="stylesheet" href="css/styles.css">
 <script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js"}}</script>
 </head>
@@ -33,7 +33,7 @@
     </div>
     <div class="dash">
       <button id="ign" class="ign">Avvia motore</button>
-      <label class="thr"><span>Acceleratore (tasto W)</span><input type="range" id="thr" min="0" max="100" value="0" disabled></label>
+      <label class="thr"><span id="thrLab">Acceleratore (tasto W)</span><input type="range" id="thr" min="0" max="100" value="0" disabled></label>
       <canvas id="clus" width="900" height="330" role="img" aria-label="Quadro strumenti: contagiri, temperatura, carburante, tachimetro e spie"></canvas>
       <button id="snd" aria-pressed="true">Audio attivo</button>
     </div>
@@ -44,7 +44,7 @@
     <div id="hud" hidden></div>
     <header><h1>Banco diagnosi</h1><span id="timer">00:00</span></header>
     <div class="setup">
-      <label class="wide">Sistema da riparare<select id="mod"><option value="engine">Motore</option><option value="gear">Cambio</option><option value="brakes">Freni</option><option value="susp">Sospensioni</option><option value="exhaust">Scarico</option><option value="cabin">Abitacolo</option><option value="fluids">Circuiti: acqua, olio, freni, frizione</option></select></label>
+      <label class="wide">Sistema da riparare<select id="mod"><option value="engine">Motore</option><option value="gear">Cambio</option><option value="brakes">Freni</option><option value="susp">Sospensioni</option><option value="exhaust">Scarico</option><option value="cabin">Abitacolo</option><option value="fluids">Circuiti: acqua, olio, freni, frizione</option><option value="feed">Iniezione e sovralimentazione</option></select></label>
       <label class="wide" id="boxRow" hidden><span id="boxLab">Tipo di cambio</span><select id="box"></select></label>
       <label id="kindRow">Motore<select id="kind"><option value="i3">3 in linea</option><option value="i4" selected>4 in linea</option><option value="v6">6 a V</option></select></label>
       <label id="fuelRow">Alimentazione<select id="fuel"><option value="b">Benzina</option><option value="d">Diesel</option></select></label>

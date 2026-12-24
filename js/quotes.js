@@ -2,8 +2,9 @@
 // Formato: 'caso': [minuti per trovare il guasto, ore di lavoro, [[ricambio, euro], ...]]
 // I minuti di ricerca NON dipendono dalle ore di riparazione: una frizione si riconosce presto ma si cambia in ore,
 // un sensore si cambia in pochi minuti ma può far perdere tempo a cercarlo.
+import { feedQuotes } from './feedfaults.js';
 export const RATE = 50, IVA = 22;
-export const QUOTES = {
+export const QUOTES = { ...feedQuotes,
   'valve-clearance': [8, 1.5, [['Guarnizione copritestata', 28]]], 'timing-phase': [10, 4.0, [['Kit distribuzione', 185], ['Liquido raffreddamento', 22]]], 'tensioner-wear': [14, 3.5, [['Kit distribuzione', 185]]], 'lifters-noisy': [12, .8, [['Olio motore 5 l', 48], ['Filtro olio', 12]]],
   'ring-wear': [10, 14, [['Serie segmenti', 120], ['Serie guarnizioni motore', 160], ['Olio e filtro', 60]]], 'head-gasket': [12, 7.5, [['Guarnizione testata', 65], ['Viti testata', 42], ['Rettifica piano testata', 110], ['Liquido raffreddamento', 22]]], 'piston-seize': [10, 18, [['Pistone con segmenti', 145], ['Rettifica cilindro', 180], ['Serie guarnizioni motore', 160]]],
   'oil-pump': [9, 4.5, [['Pompa olio', 135], ['Olio e filtro', 60]]], 'oil-filter': [13, .5, [['Filtro olio', 12], ['Olio motore 5 l', 48]]], 'main-bearings': [12, 11, [['Serie bronzine', 95], ['Serie guarnizioni motore', 160], ['Olio e filtro', 60]]], 'oil-level-wrong': [10, .4, [['Olio motore 5 l', 48], ['Filtro olio', 12]]],
