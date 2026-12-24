@@ -12,7 +12,7 @@ W acceleratore, C frizione (cambio manuale), S freno, 1-5 marce, N folle, A avvi
 
 ## Docente e studenti
 
-Chi apre il sito vede la pagina dello studente: allenamento guidato con guasti a sorpresa e ingresso nelle sfide. In fondo al pannello, "Area docente" mostra scelta del caso, modalità, costo orario, sfida e il pulsante che copia il link di una prova già impostata. Chi apre quel link non può cambiare le scelte.
+Chi apre il sito vede la pagina dello studente: allenamento guidato con guasti a sorpresa e ingresso con un codice. In fondo al pannello, "Area docente" mostra scelta del caso, modalità, costo orario, stanza e il pulsante che copia il link di una prova già impostata. Chi apre quel link non può cambiare le scelte.
 
 L'area docente non è protetta da password: un sito statico non può farlo in modo sicuro.
 
@@ -20,9 +20,14 @@ L'area docente non è protetta da password: un sito statico non può farlo in mo
 
 - **Guidata**: mostra l'esito di ogni misura, dà suggerimenti e alla fine il preventivo già svolto.
 - **Verifica**: una sola consegna. Punteggio su 100: diagnosi 50, metodo 25, tempo 15, preventivo 10. La scheda finale si copia con un pulsante.
-- **Sfida in classe**: il docente apre una stanza dall'area docente, gli studenti entrano con un codice e un soprannome e ricevono tutti lo stesso guasto nello stesso momento. Chi risolve prima prende più punti. Voto finale a classifica, dal punteggio o assente.
+- **Verifica in stanza**: il docente apre la stanza dall'area docente, gli studenti entrano con un codice comune o personale. Ognuno procede al suo ritmo; un preventivo chiude la prova. Correzione e punteggi avvengono sul computer del docente.
+- **Sfida a punti**: stesso guasto per tutti nello stesso momento, più punti a chi lo trova prima.
 
-La sfida collega i browser tra loro (WebRTC). Per l'incontro usa il server pubblico gratuito di PeerJS, senza garanzie di funzionamento: si può usare un server proprio aggiungendo `?broker=nome:porta/percorso` all'indirizzo. Nomi e punteggi non vengono salvati.
+In stanza il docente sceglie che cosa succede a chi lascia la pagina: avviso, punti o tempo in meno, esclusione dopo un certo numero di uscite. Può sempre annullare un'uscita o riammettere. Una caduta di rete viene segnalata ma non penalizzata. Se il docente chiude la pagina per errore, può riprendere la stanza.
+
+Limiti: il controllo non vede telefoni o altri computer, e i file del sito restano leggibili da chi sa cercarli.
+
+La stanza collega i browser tra loro (WebRTC). Per l'incontro usa il server pubblico gratuito di PeerJS, senza garanzie di funzionamento: si può usare un server proprio aggiungendo `?broker=nome:porta/percorso` all'indirizzo. Elenco, codici e risultati restano solo nel browser del docente, che può cancellarli.
 
 ## Tempi e prezzi
 
@@ -37,7 +42,7 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/cabinfaults.js`, `js/cabinsim.js`, `js/cabin3d.js`: guasti, fisica e grafica dell'abitacolo
 - `js/cluster.js`: quadro strumenti analogico
 - `js/quotes.js`: tempi, ricambi e preventivo
-- `js/challenge.js`: sfida in classe
+- `js/challenge.js`: stanza del docente, verifica e sfida
 - `js/cases.js`: adatta il guasto al motore scelto
 - `js/engine3d.js`, `js/car3d.js`, `js/scene3d.js`, `js/materials.js`: grafica 3D
 - `js/engine-worklet.js`, `js/sound.js`: suono sintetizzato

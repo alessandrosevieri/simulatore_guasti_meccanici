@@ -46,10 +46,11 @@ const NAMES = { 'oil-pressure': 'Pressione olio', 'head-flatness': 'Planarità t
 const pname = p => CAB() ? cabinNames[p] : C() ? chassisNames[p] : NAMES[p] || (p.startsWith('sync') ? 'Sincronizzatore ' + p.slice(-1) + 'ª' : p.startsWith('pack') ? 'Gioco pacco ' + p.slice(-1) : (p[0] === 'v' ? 'Gioco valvole cil. ' : 'Compressione cil. ') + p.split('-')[1]);
 
 /* ---------- caso ---------- */
-function newCase(id) {
-  const l = list(); let f = l.find(x => x.id === id);
-  if (!f) { const pool = l.filter(x => x.id !== fault?.id); f = pool[Math.floor(Math.random() * pool.length)]; }
-  if (CAB()) { fault = makeCabinCase(f, kindOf()); sim = new CabinSim(fault, kindOf()); } else if (C()) { fault = makeChassisCase(S.mod, f, kindOf()); sim = S.mod === 'brakes' ? new BrakeSim(fault) : S.mod === 'susp' ? new SuspSim(fault) : new ExhaustSim(fault, S.diesel); } else if (G()) { fault = makeGearCase(f, S.box, S.diesel); sim = new GearSim(fault, S.box, S.diesel); } else { fault = makeCase(f, S.kind, S.diesel); sim = new EngineSim(fault); }
+const build = f => CAB() ? makeCabinCase(f, kindOf()) : C() ? makeChassisCase(S.mod, f, kindOf()) : G() ? makeGearCase(f, S.box, S.diesel) : makeCase(f, S.kind, S.diesel);
+const newSim = c => CAB() ? new CabinSim(c, kindOf()) : S.mod === 'brakes' ? new BrakeSim(c) : S.mod === 'susp' ? new SuspSim(c) : S.mod === 'exhaust' ? new ExhaustSim(c, S.diesel) : G() ? new GearSim(c, S.box, S.diesel) : new EngineSim(c);
+function newCase(id, ready) {                  // ready: caso già preparato dal computer del docente, senza la soluzione
+  if (ready) fault = ready; else { const l = list(); let f = l.find(x => x.id === id); if (!f) { const p = l.filter(x => x.id !== fault?.id); f = p[Math.floor(Math.random() * p.length)]; } fault = build(f); }
+  sim = newSim(fault);
   Object.assign(S, { reads: {}, scan: false, stab: 'dtc', cleared: 0, tries: 0, t0: Date.now(), over: false, hist: {}, queue: [], ev: false });
   scene.setEngine(S.kind, S.diesel); scene.setUnit(S.mod, kindOf()); asst = null; for (const k in partInfo) delete partInfo[k]; Object.assign(partInfo, cabinParts, engParts, chassisParts, G() ? gearPartInfo : {}); scene.unit.set({ section: false });
   $('caseText').textContent = fault.caseText; $('engTag').textContent = KINDS[S.mod] ? KINDS[S.mod][kindOf()] : `${LAYOUTS[S.kind].name}, ${S.diesel ? 'diesel' : 'benzina'}`;
@@ -192,7 +193,7 @@ function showInstr(id, value, note) {
   b.innerHTML = `<small>${pname(id)}${note ? ', ' + note : ''}</small>${g}<b>${value}</b>`; b.hidden = false; clearTimeout(showInstr.t); showInstr.t = setTimeout(() => b.hidden = true, 7000);
 }
 function drawReads() {
-  const l = Object.values(S.reads); $('noRead').hidden = l.length > 0; $('reads').hidden = !l.length; const es = o => `<td class="esito ${o ? 'ok' : 'ko'}">${o ? 'nella norma' : 'fuori norma'}</td>`;
+  const l = Object.values(S.reads); $('noRead').hidden = l.length > 0; $('reads').hidden = !l.length; const es = o => o === undefined ? '<td class="esito"></td>' : `<td class="esito ${o ? 'ok' : 'ko'}">${o ? 'nella norma' : 'fuori norma'}</td>`;
   $('reads').tBodies[0].innerHTML = l.map(r => `<tr><td>${pname(r.id)}</td><td>${r.value}${/^spark/.test(r.id) && !r.wetDone ? `<button data-wet="${r.id}">Prova a umido</button>` : ''}</td>${es(r.ok)}</tr>${r.wetDone ? `<tr><td>con olio nel cilindro</td><td>${r.wet.value}</td>${es(r.wet.ok)}</tr>` : ''}`).join('');
 }
 $('reads').onclick = e => { const id = e.target.dataset.wet; if (!id) return; S.reads[id].wetDone = true; showInstr(id, S.reads[id].wet.value, 'a umido'); drawReads(); };
@@ -330,7 +331,7 @@ function card(ok, given, p, t, lim, ev, nr) {
 async function copy(t, b) { const old = b.textContent; try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } b.textContent = 'Copiato'; setTimeout(() => b.textContent = old, 1500); }
 $('confirm').onclick = () => {
   const v = $('diag').value, b = $('fb'); if (!v) { b.hidden = false; b.className = ''; b.textContent = 'Scegli prima una causa dall\'elenco.'; return; }
-  if (S.play) return S.play(v, evidence()); if (S.mode === 'exam') return deliver(v);
+  if (S.play) return S.play(v); if (S.mode === 'exam') return deliver(v);
   if (v === fault.id) { if (!S.solved.includes(v)) { S.solved.push(v); store.set({ solved: S.solved }); } drawDots(); return solution(true); }
   S.tries++; b.hidden = false; b.className = 'bad'; b.innerHTML = `<b>Non è questo il guasto</b><p>${fault.hint}</p>${S.tries > 1 ? '<button>Mostra soluzione</button>' : ''}`; const q = b.querySelector('button'); if (q) q.onclick = () => solution(false);
 };
@@ -341,11 +342,20 @@ function pool(mods) {                          // tutte le domande possibili nei
   const o = [], rnd = a => a[Math.floor(Math.random() * a.length)], put = (mod, f, c) => o.push({ id: f.id, mod, label: f.label, text: f.caseText, why: f.explanation, minutes: quote(f.id).minutes, kind: 'i4', diesel: false, ...c });
   for (const m of mods) if (m === 'engine') engFaults.forEach(f => put(m, f, { kind: rnd(['i3', 'i4', 'v6']), diesel: f.fuel === 'diesel' || Math.random() < .4 })); else if (m === 'gear') gearFaults.forEach(f => put(m, f, { box: rnd(f.kinds) })); else CF[m].forEach(f => { const k = rnd(f.kinds); put(m, f, m === 'exhaust' ? { diesel: k === 'd' } : { ck: k }); }); return o;
 }
-function seeded(seed, fn) { const old = Math.random; let a = seed; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; try { return fn(); } finally { Math.random = old; } }
+const CONF = q => ({ mod: q.mod, kind: q.kind, diesel: q.diesel, ...(q.box ? { box: q.box } : {}), ...(q.ck ? { ck: { ...S.ck, [q.mod]: q.ck } } : {}) });
+// il docente prepara il caso completo; agli studenti arriva solo ciò che serve a simularlo
+function prepare(q) {
+  const old = { mod: S.mod, kind: S.kind, diesel: S.diesel, box: S.box, ck: S.ck }; Object.assign(S, CONF(q)); let full; try { full = build(allFaults().find(f => f.id === q.id)); } finally { Object.assign(S, old); }
+  const readings = {}, cut = r => { const o = { value: r.value }; if (isNaN(parseFloat(r.value))) o.ok = r.ok; if (r.wet) o.wet = { value: r.wet.value }; return o; }; for (const [k, r] of Object.entries(full.readings)) readings[k] = cut(r);
+  const pub = { readings }; for (const k of ['caseText', 'sim', 'snd', 'dtc', 'freeze', 'lamp', 'smoke', 'cyl', 'fuel']) if (full[k] !== undefined) pub[k] = full[k];
+  return { bad: Object.keys(full.readings).filter(k => !full.readings[k].ok), pub: JSON.parse(JSON.stringify(pub)), conf: { mod: q.mod, kind: q.kind, diesel: q.diesel, box: q.box, ck: q.ck } };
+}
 function syncSelects() { $('mod').value = S.mod; $('kind').value = S.kind; $('fuel').value = S.diesel ? 'd' : 'b'; }
 const sfida = initChallenge({
   MODS, pool, copy, pause: v => { S.pause = v; if (v) { sim?.stop(); sound.node?.port.postMessage({ rpm: 0, gain: 0 }); } }, info: () => fault,
-  play(q, answer) { S.play = answer; document.body.classList.add('play', 'exam'); S.mod = q.mod; S.kind = q.kind; S.diesel = q.diesel; if (q.box) S.box = q.box; if (q.ck) S.ck = { ...S.ck, [q.mod]: q.ck }; syncSelects(); fillCases(); seeded(q.seed, () => newCase(q.id)); document.querySelector('[data-t=tools]').click(); },
+  prepare, quote, eur, parseEur, rate: () => S.rate, measured: () => ({ m: Object.keys(S.reads), scan: S.scan }),
+  play(conf, pub, answer) { S.play = answer; document.body.classList.add('play', 'exam'); Object.assign(S, CONF(conf)); syncSelects(); fillCases(); newCase(null, pub); document.querySelector('[data-t=tools]').click(); },
+  chosen: () => $('diag').selectedOptions[0]?.textContent || '',
   feedback(cls, html, lock) { const b = $('fb'); b.hidden = false; b.className = cls; b.innerHTML = html; $('confirm').disabled = $('diag').disabled = lock; document.querySelector('[data-t=diag]').click(); },
   unlock() { $('confirm').disabled = $('diag').disabled = false; },
   teacher: () => role === 'doc', leave() { S.play = null; document.body.classList.remove('play'); document.body.classList.toggle('exam', S.mode === 'exam'); newCase(); }
@@ -353,7 +363,7 @@ const sfida = initChallenge({
 
 /* ---------- vista docente, vista studente, prova assegnata con un link ---------- */
 let role = 'stu', given = null;
-function setRole(r, keep = true) { role = r; document.body.classList.toggle('stu', r === 'stu'); if (keep) store.set({ role: r }); $('role').textContent = r === 'stu' ? 'Area docente' : 'Vedi come uno studente'; $('chOpen').textContent = r === 'stu' ? 'Entra in una sfida' : 'Sfida in classe'; if (r === 'stu' && !given && S.mode === 'exam') { S.mode = $('mode').value = 'guided'; examUi(); } }
+function setRole(r, keep = true) { role = r; document.body.classList.toggle('stu', r === 'stu'); if (keep) store.set({ role: r }); $('role').textContent = r === 'stu' ? 'Area docente' : 'Vedi come uno studente'; $('chOpen').textContent = r === 'stu' ? 'Entra con un codice' : 'Stanza: verifica o sfida'; if (r === 'stu' && !given && S.mode === 'exam') { S.mode = $('mode').value = 'guided'; examUi(); } }
 $('role').onclick = () => { setRole(role === 'stu' ? 'doc' : 'stu'); newCase(); };
 function readTask() {                          // ?prova=... contiene le scelte fatte dal docente
   try {
