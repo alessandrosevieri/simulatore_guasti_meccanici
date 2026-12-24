@@ -110,6 +110,7 @@ input:not([type]),input[type=number],input[type=text]{width:100%;margin-top:3px;
 .stu .doc,.given .setup,.given #role,.play #role{display:none}
 #role{margin-top:28px;background:none;border-color:transparent;color:var(--dim);font-size:13px;padding:6px 0;text-decoration:underline}
 .bug{margin-top:26px}.bug>button{width:100%}.bug textarea{width:100%;margin-top:3px;padding:9px;background:var(--raise);border:1px solid var(--line);border-radius:6px;color:var(--ink);font:15px/1.4 var(--f)}#bugBox{margin-top:10px}#bugOk{width:100%;margin-bottom:8px}.given .bug,.play .bug{display:none}
+.hv{border:2px solid var(--act);border-radius:8px;padding:10px 12px;margin-bottom:14px}.hv.safe{border-color:var(--good)}.hv h2{margin:0}.hv p{margin:4px 0 8px;font-size:14px}.hv #hvSteps{display:grid;gap:4px}.hv button{text-align:left;font-size:14px;padding:7px 10px}.hv .off{color:var(--good);border-color:var(--good);opacity:1}#hvBack{width:100%;margin-top:6px;text-align:center!important}
 #linkTxt{font-size:13px}
 @keyframes flash{50%{border-color:var(--act);background-color:#6b4310;box-shadow:0 0 0 4px var(--act)}}.flash{animation:flash .8s 5}
 #hud{background:var(--raise);border-radius:8px;padding:10px 12px;margin-bottom:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}#hud b{font-family:var(--num)}
