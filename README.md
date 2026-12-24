@@ -1,10 +1,10 @@
 # Banco diagnosi officina
 
-Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano pezzo per pezzo motore, cambio, freni, sospensioni, scarico e abitacolo e si cercano 74 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
+Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano pezzo per pezzo motore, cambio, freni, sospensioni, scarico, abitacolo e circuiti di acqua e olio e si cercano 86 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
 
 Motori: 3 in linea, 4 in linea, V6; benzina o diesel.
 Cambi: manuale 5 marce, doppia frizione (DSG), automatico 6 marce, CVT.
-Freni: a disco e a tamburo. Sospensioni: McPherson, quadrilateri e posteriore a ponte torcente. Scarico: benzina (catalizzatore) e diesel (filtro antiparticolato). Abitacolo: climatizzazione, porta e alzacristalli, sterzo.
+Freni: a disco e a tamburo. Sospensioni: McPherson, quadrilateri e posteriore a ponte torcente. Scarico: benzina (catalizzatore) e diesel (filtro antiparticolato). Abitacolo: climatizzazione, porta e alzacristalli, sterzo. Circuiti: raffreddamento e lubrificazione, con il percorso del liquido visibile.
 
 ## Tastiera
 
@@ -40,6 +40,7 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/gearfaults.js`, `js/gearsim.js`, `js/gearbox3d.js`: guasti, fisica e grafica dei cambi
 - `js/chassisfaults.js`, `js/chassissim.js`, `js/chassis3d.js`: guasti, fisica e grafica di freni, sospensioni e scarico
 - `js/cabinfaults.js`, `js/cabinsim.js`, `js/cabin3d.js`: guasti, fisica e grafica dell'abitacolo
+- `js/fluidfaults.js`, `js/fluidsim.js`, `js/fluids3d.js`: guasti, fisica e grafica dei circuiti di acqua e olio
 - `js/cluster.js`: quadro strumenti analogico
 - `js/quotes.js`: tempi, ricambi e preventivo
 - `js/challenge.js`: stanza del docente, verifica e sfida

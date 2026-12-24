@@ -6,6 +6,7 @@ import { buildEngine, tube, clamp } from './engine3d.js';
 import { buildGearbox } from './gearbox3d.js';
 import { buildBrakes, buildSuspension, buildExhaust, buildUnderbody } from './chassis3d.js';
 import { buildCabinUnit } from './cabin3d.js';
+import { buildFluids } from './fluids3d.js';
 import { buildCar, buildWorkshop, GROUND } from './car3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -65,11 +66,11 @@ export class Scene3D {
   }
   setUnit(mod, kind) {
     if (this.box) { this.box.dispose(); this.box = null; } this.mod = mod; this.hover(null); if (mod === 'engine') return;
-    this.box = mod === 'gear' ? buildGearbox(kind) : mod === 'brakes' ? buildBrakes(kind) : mod === 'susp' ? buildSuspension(kind) : mod === 'cabin' ? buildCabinUnit(kind) : buildExhaust(kind === 'd'); this.boxKind = kind; this.scene.add(this.box.group); this.box.group.visible = false;
+    this.box = mod === 'gear' ? buildGearbox(kind) : mod === 'brakes' ? buildBrakes(kind) : mod === 'susp' ? buildSuspension(kind) : mod === 'cabin' ? buildCabinUnit(kind) : mod === 'fluids' ? buildFluids(kind) : buildExhaust(kind === 'd'); this.boxKind = kind; this.scene.add(this.box.group); this.box.group.visible = false;
   }
   // al banco l'organo sta da solo; nelle altre viste freni, sospensioni e scarico sono montati sull'auto
   mount() {
-    const b = this.box, m = this.mod, ch = b && !['gear', 'engine', 'cabin'].includes(m), bench = this.view === 'bench', rear = this.boxKind === 'drum' || this.boxKind === 'rear', on = ch && !bench; this.exh.group.visible = m !== 'exhaust';
+    const b = this.box, m = this.mod, ch = b && !['gear', 'engine', 'cabin', 'fluids'].includes(m), bench = this.view === 'bench', rear = this.boxKind === 'drum' || this.boxKind === 'rear', on = ch && !bench; this.exh.group.visible = m !== 'exhaust';
     this.under.userData.susR.group.visible = !(on && m === 'susp' && !rear); this.car.wheels.forEach(([w, s, a]) => w.parent.visible = !(on && m !== 'exhaust' && s > 0 && (a < -5) === rear)); if (!b) return; b.group.visible = bench || on;
     if (!ch) return; (on ? this.car.group : this.scene).add(b.group); b.group.position.set(0, 0, 0); if (m === 'exhaust') b.carMode(on); else if (on) b.group.position.set(7.55, -.35, rear ? -26.6 : -1.4); b.set({ bench });
   }
@@ -130,7 +131,7 @@ export class Scene3D {
     this.fanA += ((sim.fan ? 14 : 0) - this.fanA) * dt * 1.2; c.fan.rotation.z += this.fanA * dt;
     const run = sim.rpm > 100, col = { blue: 0x7f9fd0, white: 0xffffff, black: 0x17181a }[fault.smoke];
     this.puff(this.smoke, run && c.group.visible, col ?? 0xcfd4d8, c.tail.clone().setY(c.tail.y + this.carY), V(0, .5, -2.2 - sim.throttle * 4), .75, dt, fault.smoke ? (fault.smoke === 'blue' ? .34 + sim.throttle * .3 : .5) : .05);
-    this.puff(this.steam, sim.T > 116 && this.view === 'bay', 0xffffff, V(-4.4, 3.8, 3), V(0, 3, 0), .9, dt, .3);
+    this.puff(this.steam, this.mod === 'fluids' ? sim.boil && this.view === 'bench' : sim.T > 116 && this.view === 'bay', 0xffffff, this.mod === 'fluids' ? V(1.15, 3.9, 0) : V(-4.4, 3.8, 3), V(0, 3, 0), .9, dt, .3);
     this.ctl.update(); if (this.cam.position.y < GROUND + .7) this.cam.position.y = GROUND + .7; this.r.render(this.scene, this.cam);
     // se il computer è lento riduce la risoluzione
     this.acc = (this.acc || 0) + dt; this.fr = (this.fr || 0) + 1; if (this.acc > 3) { const fps = this.fr / this.acc; if (fps < 24 && this.ratio > .75) { this.ratio = Math.max(.7, this.ratio * .8); this.resize(); } this.acc = this.fr = 0; }
