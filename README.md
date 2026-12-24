@@ -1,10 +1,10 @@
 # Banco diagnosi officina
 
-Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano pezzo per pezzo motore, cambio, freni, sospensioni, scarico, abitacolo, circuiti di acqua, olio e freni, frizione, iniezione e sovralimentazione e si cercano 118 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
+Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano pezzo per pezzo motore, cambio, freni, sospensioni, scarico, abitacolo, circuiti di acqua, olio e freni, frizione, iniezione, sovralimentazione, avviamento e ricarica e si cercano 131 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
 
 Motori: 3 in linea, 4 in linea, V6; benzina o diesel.
 Cambi: manuale 5 marce, doppia frizione (DSG), automatico 6 marce, CVT.
-Freni: a disco e a tamburo. Sospensioni: McPherson, quadrilateri e posteriore a ponte torcente. Scarico: benzina (catalizzatore) e diesel (filtro antiparticolato). Abitacolo: climatizzazione, porta e alzacristalli, sterzo. Circuiti con il percorso del liquido visibile: raffreddamento, lubrificazione, freni con ABS ed ESP, frizione idraulica. Iniezione: indiretta, diretta benzina, common rail. Sovralimentazione: turbo a geometria fissa e variabile, compressore volumetrico.
+Freni: a disco e a tamburo. Sospensioni: McPherson, quadrilateri e posteriore a ponte torcente. Scarico: benzina (catalizzatore) e diesel (filtro antiparticolato). Abitacolo: climatizzazione, porta e alzacristalli, sterzo. Circuiti con il percorso del liquido visibile: raffreddamento, lubrificazione, freni con ABS ed ESP, frizione idraulica. Iniezione: indiretta, diretta benzina, common rail. Sovralimentazione: turbo a geometria fissa e variabile, compressore volumetrico. Avviamento e ricarica con il percorso della corrente.
 
 ## Tastiera
 
@@ -43,6 +43,7 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/fluidfaults.js`, `js/fluidsim.js`, `js/fluids3d.js`: guasti, fisica e grafica dei circuiti di acqua e olio
 - `js/hydrafaults.js`, `js/hydrasim.js`, `js/hydra3d.js`: circuito freni con ABS ed ESP, frizione
 - `js/feedfaults.js`, `js/feedsim.js`, `js/feed3d.js`: iniezione e sovralimentazione
+- `js/elecfaults.js`, `js/elecsim.js`, `js/elec3d.js`: avviamento e ricarica
 - `js/cluster.js`: quadro strumenti analogico
 - `js/quotes.js`: tempi, ricambi e preventivo
 - `js/challenge.js`: stanza del docente, verifica e sfida
