@@ -1,6 +1,7 @@
 // Auto generica e officina, costruite da codice (nessun marchio o modello reale).
 import * as THREE from 'three';
 import { M, canvasTex } from './materials.js';
+import { buildInterior } from './cabin3d.js';
 import { mesh, box, cyl, cylX, cylZ, tube, clamp, bolt } from './engine3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t;
@@ -101,7 +102,7 @@ export function buildCar() {
   const base = cutLoop(ring.map(r => { const q = cabin(r); return { x: q.x, z: q.z, nx: r.nx, nz: r.nz }; }), -4.6), roof = cutLoop(loop(5.95, -28.9, -5, 5, 500), -11.4);
   const per = (g, u, bow) => { u = ((u % 4) + 4) % 4; const k = Math.floor(u), t = u - k; if (k) return g[k](t); const a = g[3](1), b = g[1](0), q = 1 - (2 * t - 1) ** 2; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t) + bow * q]; };
   const gs = (u, v, off = 0) => { const a = per(base, u, .9), b = per(roof, u, .7), x = lerp(a[0], b[0], v), z = lerp(a[1], b[1], v), bul = Math.sin(v * Math.PI) * .32, zz = (z + 18) * .6, l = Math.hypot(x, zz) || 1; return V(x + x / l * (bul + off), lerp(beltY(a[1]) + .13, ROOF, v) + off * .3, z + zz / l * (bul * .4 + off)); };
-  grid(240, 12, (u, v) => gs(u * 4, v), M.glass, null, car);
+  const glassMat = M.glass; grid(240, 12, (u, v) => gs(u * 4, v), glassMat, null, car);
   const strip = (u0, u1, mat = M.paint, o = .04) => grid(14, 14, (u, v) => gs(lerp(u0, u1, u), v, o * Math.sin(Math.min(1, u * 8, (1 - u) * 8) * Math.PI / 2)), mat, null, car);
   strip(-.045, .045); strip(.955, 1.045); strip(1.44, 1.5, M.plastic); strip(3.5, 3.56, M.plastic); strip(1.86, 2.1); strip(2.9, 3.14);
   grid(240, 2, (u, v, i, j) => gs(u * 4, [0, .02, .045][j], [-.02, .06, .03][j]), Object.assign(M.plastic.clone(), { side: THREE.DoubleSide }), null, car);
@@ -111,7 +112,7 @@ export function buildCar() {
   const seat = M.loom; mesh(box(13, .4, 24, .1), M.dark, null, V(0, -1.6, -17), car);
   for (const [x, z] of [[-3.5, -15], [3.5, -15]]) { mesh(box(4.4, 1.2, 4.6, .5), seat, null, V(x, 1.6, z), car); const b = mesh(box(4.4, 5.6, 1.2, .5), seat, null, V(x, 4.6, z - 2.6), car); b.rotation.x = -.22; mesh(box(2, 1.3, .7, .3), seat, null, V(x, 8, z - 3.4), car); }
   mesh(box(12.6, 1.2, 4.6, .5), seat, null, V(0, 1.7, -24), car); { const b = mesh(box(12.6, 5, 1.2, .5), seat, null, V(0, 4.4, -26.6), car); b.rotation.x = -.25; }
-  mesh(box(13.6, 1.6, 3.6, .5), M.plastic, null, V(0, 4.9, -8), car); { const w = mesh(new THREE.TorusGeometry(1.75, .16, 12, 40), M.loom, null, V(3.5, 5.0, -10.9), car); w.rotation.x = -.42; mesh(box(3, .4, .2, .1), M.loom, null, V(3.5, 5.0, -10.9), car); }
+const cabinIn = buildInterior(); car.add(cabinIn.group);
 
   /* ---- frontale e coda ---- */
   const front = r => r.z > 0, top = d => r => beltY(r.z) - d;
@@ -189,7 +190,7 @@ export function buildCar() {
   for (const s of [-1, 1]) mesh(box(.3, .12, 1.2, .04), M.steel, 'hood', V(s * 5.7, -.42, .35), hood);
   const prop = new THREE.Group(); prop.position.set(-5.3, 3.75, 4.9); bay.add(prop); const rod = mesh(cyl(.06, 1, 12).translate(0, .5, 0), M.steel, 'hood', null, prop);
 
-  return { group: car, wheels, bay, hood, fan, prop, rod, air, tail: V(5, -2.2, -33.6) };
+  return { group: car, wheels, bay, cabinIn, glassMat, hood, fan, prop, rod, air, tail: V(5, -2.2, -33.6) };
 }
 
 export function wheel(s, z, parent, bare) {

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Banco diagnosi officina</title>
-<meta name="claude:search" content="Simulatore didattico 3D di officina: si apre il cofano di un'auto, si esplora il vano motore, si studia il motore (3 o 4 cilindri in linea o V6, benzina o diesel) o il cambio (manuale, doppia frizione, automatico, CVT), i freni, le sospensioni o lo scarico, si smontano pezzo per pezzo e si cercano 61 guasti con strumenti di misura e scanner. Aspetto da videogioco di simulazione meccanica.">
+<meta name="claude:search" content="Simulatore didattico 3D di officina: si apre il cofano di un'auto, si esplora il vano motore, si studia il motore (3 o 4 cilindri in linea o V6, benzina o diesel) o il cambio (manuale, doppia frizione, automatico, CVT), i freni, le sospensioni, lo scarico o l'abitacolo, si smontano pezzo per pezzo e si cercano 74 guasti con strumenti di misura e scanner. Verifica con punteggio e preventivo, sfida in classe tra studenti. Aspetto da videogioco di simulazione meccanica.">
 <link rel="stylesheet" href="css/styles.css">
 <script type="importmap">{"imports":{"three":"./js/vendor/three.module.min.js"}}</script>
 </head>
@@ -15,7 +15,7 @@
     <div id="marks"></div>
     <div class="job"><div class="job-h"><b>Segnalazione del cliente</b><span id="engTag"></span></div><p id="caseText"></p></div>
     <div class="views" id="views" role="group" aria-label="Viste">
-      <button data-v="car">Veicolo</button><button data-v="bay">Vano motore</button><button data-v="lift">Sotto l'auto</button><button data-v="bench">Motore al banco</button><button data-v="tail">Terminale</button>
+      <button data-v="car">Veicolo</button><button data-v="cabin">Abitacolo</button><button data-v="bay">Vano motore</button><button data-v="lift">Sotto l'auto</button><button data-v="bench">Motore al banco</button><button data-v="tail">Terminale</button>
     </div>
     <button class="bayc" id="bayCover">Smonta copritestata</button>
     <div class="strip" id="strip" hidden><details open><summary>Smontaggio</summary><div class="strip-b"><button id="allOff">Smonta tutto</button><button id="allOn">Rimonta tutto</button><button id="sec" aria-pressed="false">Seziona</button><button id="hideOff" aria-pressed="false" hidden>Nascondi smontati</button></div><ol id="steps"></ol></details></div>
@@ -32,24 +32,25 @@
     <div class="dash">
       <button id="ign" class="ign">Avvia motore</button>
       <label class="thr"><span>Acceleratore (tasto W)</span><input type="range" id="thr" min="0" max="100" value="0" disabled></label>
-      <svg id="tach" viewBox="0 0 120 78" role="img" aria-label="Contagiri"></svg>
-      <svg id="tgauge" viewBox="0 0 120 78" role="img" aria-label="Temperatura liquido"></svg>
-      <div class="lamps"><i id="lMil" title="Spia avaria motore">MOTORE</i><i id="lOil" title="Spia pressione olio">OLIO</i><i id="lTemp" title="Spia temperatura">TEMP</i></div>
+      <canvas id="clus" width="900" height="330" role="img" aria-label="Quadro strumenti: contagiri, temperatura, carburante, tachimetro e spie"></canvas>
       <button id="snd" aria-pressed="true">Audio attivo</button>
     </div>
     <div class="load" id="load">Preparo l'officina…</div>
   </section>
 
   <aside class="side">
+    <div id="hud" hidden></div>
     <header><h1>Banco diagnosi</h1><span id="timer">00:00</span></header>
     <div class="setup">
-      <label class="wide">Sistema da riparare<select id="mod"><option value="engine">Motore</option><option value="gear">Cambio</option><option value="brakes">Freni</option><option value="susp">Sospensioni</option><option value="exhaust">Scarico</option></select></label>
+      <label class="wide">Sistema da riparare<select id="mod"><option value="engine">Motore</option><option value="gear">Cambio</option><option value="brakes">Freni</option><option value="susp">Sospensioni</option><option value="exhaust">Scarico</option><option value="cabin">Abitacolo</option></select></label>
       <label class="wide" id="boxRow" hidden><span id="boxLab">Tipo di cambio</span><select id="box"></select></label>
       <label id="kindRow">Motore<select id="kind"><option value="i3">3 in linea</option><option value="i4" selected>4 in linea</option><option value="v6">6 a V</option></select></label>
       <label id="fuelRow">Alimentazione<select id="fuel"><option value="b">Benzina</option><option value="d">Diesel</option></select></label>
       <label>Caso<select id="caseSel"></select></label>
       <label>Modalità<select id="mode"><option value="guided">Guidata</option><option value="exam">Verifica</option></select></label>
+      <label class="wide" id="slackRow" hidden>Tempo a disposizione<select id="slack"><option value="1">Normale</option><option value="1.5">Una volta e mezza</option><option value="2">Doppio</option><option value="0">Senza limite</option></select></label>
       <button id="newCase" class="main">Nuovo caso</button>
+      <button id="chOpen" class="wide">Sfida in classe</button>
     </div>
     <nav class="tabs" role="tablist"><button role="tab" data-t="tools" aria-selected="true">Strumenti</button><button role="tab" data-t="scan">Scanner</button><button role="tab" data-t="diag">Diagnosi</button></nav>
 
@@ -79,7 +80,9 @@
       <label class="col">Qual è il guasto?<select id="diag"></select></label>
       <button id="confirm" class="main">Conferma diagnosi</button>
       <div id="fb" role="status" hidden></div>
+      <div id="report" hidden></div>
       <h2>Guasti risolti <span id="score"></span></h2><div class="dots" id="dots"></div>
+      <details class="teach"><summary>Impostazioni del docente</summary><label class="col">Costo orario della manodopera (€)<input type="number" id="rate" min="1" step="1"></label></details>
     </div>
   </aside>
 </main>

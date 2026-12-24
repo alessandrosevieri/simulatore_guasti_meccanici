@@ -5,6 +5,7 @@ import { M, canvasTex } from './materials.js';
 import { buildEngine, tube, clamp } from './engine3d.js';
 import { buildGearbox } from './gearbox3d.js';
 import { buildBrakes, buildSuspension, buildExhaust, buildUnderbody } from './chassis3d.js';
+import { buildCabinUnit } from './cabin3d.js';
 import { buildCar, buildWorkshop, GROUND } from './car3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -13,6 +14,7 @@ const VIEWS = {
   bay:   { pos: V(0, 14.2, 11.6), at: V(0, 1.6, .9), min: 4, max: 26 },
   bench: { pos: V(-6.4, 5.2, 9.6), at: V(0, 1.3, 0), min: 3.5, max: 34 },
   lift:  { pos: V(12, -1.2, 9), at: V(0, 10.6, -9), min: 5, max: 44 },
+  cabin: { pos: V(3.5, 8.75, -15.3), at: V(3.42, 8.45, -14.6), min: .3, max: 1.3, fov: 64 },
   tail:  { pos: V(17, 5.5, -53), at: V(1.5, 1.6, -30), min: 6, max: 34 }
 };
 export const SLOW = 14;                      // il movimento degli organi è rallentato per essere leggibile
@@ -32,6 +34,7 @@ export class Scene3D {
     this.lamp = new THREE.SpotLight(0xffffff, 0, 40, .7, .8, 1.2); this.lamp.position.set(-3, 13, 9); s.add(this.lamp, this.lamp.target);
     this.shop = buildWorkshop(); s.add(this.shop); this.car = buildCar(); s.add(this.car.group);
     this.under = buildUnderbody(); this.exh = buildExhaust(false, true); this.car.group.add(this.under, this.exh.group); this.carY = 0; this.anch = {};
+    this.cabLamp = new THREE.PointLight(0xffffff, 0, 30, 1.0); this.cabLamp.position.set(.5, 10, -14.5); s.add(this.cabLamp);
     this.trouble = new THREE.PointLight(0xfff2dd, 0, 40, 1.1); this.trouble.position.set(3, 3, -4); s.add(this.trouble);
     this.smoke = this.makeSmoke(70); this.steam = this.makeSmoke(40);
     this.hoodA = 0; this.view = 'car'; this.fanA = 0; this.angle = 0; this.ray = new THREE.Raycaster(); this.jump('car');
@@ -62,12 +65,12 @@ export class Scene3D {
   }
   setUnit(mod, kind) {
     if (this.box) { this.box.dispose(); this.box = null; } this.mod = mod; this.hover(null); if (mod === 'engine') return;
-    this.box = mod === 'gear' ? buildGearbox(kind) : mod === 'brakes' ? buildBrakes(kind) : mod === 'susp' ? buildSuspension(kind) : buildExhaust(kind === 'd'); this.boxKind = kind; this.scene.add(this.box.group); this.box.group.visible = false;
+    this.box = mod === 'gear' ? buildGearbox(kind) : mod === 'brakes' ? buildBrakes(kind) : mod === 'susp' ? buildSuspension(kind) : mod === 'cabin' ? buildCabinUnit(kind) : buildExhaust(kind === 'd'); this.boxKind = kind; this.scene.add(this.box.group); this.box.group.visible = false;
   }
   // al banco l'organo sta da solo; nelle altre viste freni, sospensioni e scarico sono montati sull'auto
   mount() {
-    const b = this.box, m = this.mod, ch = b && m !== 'gear' && m !== 'engine', bench = this.view === 'bench', rear = m === 'brakes' && this.boxKind === 'drum', on = ch && !bench; this.exh.group.visible = m !== 'exhaust';
-    this.under.userData.susR.group.visible = !(on && m === 'susp'); this.car.wheels.forEach(([w, s, a]) => w.parent.visible = !(on && m !== 'exhaust' && s > 0 && (a < -5) === rear)); if (!b) return; b.group.visible = bench || on;
+    const b = this.box, m = this.mod, ch = b && !['gear', 'engine', 'cabin'].includes(m), bench = this.view === 'bench', rear = this.boxKind === 'drum' || this.boxKind === 'rear', on = ch && !bench; this.exh.group.visible = m !== 'exhaust';
+    this.under.userData.susR.group.visible = !(on && m === 'susp' && !rear); this.car.wheels.forEach(([w, s, a]) => w.parent.visible = !(on && m !== 'exhaust' && s > 0 && (a < -5) === rear)); if (!b) return; b.group.visible = bench || on;
     if (!ch) return; (on ? this.car.group : this.scene).add(b.group); b.group.position.set(0, 0, 0); if (m === 'exhaust') b.carMode(on); else if (on) b.group.position.set(7.55, -.35, rear ? -26.6 : -1.4); b.set({ bench });
   }
   anchor(id, p) { let o = this.anch[id]; if (!o) { o = this.anch[id] = new THREE.Object3D(); this.car.group.add(o); } o.position.copy(p); return o; }
@@ -76,12 +79,12 @@ export class Scene3D {
   jump(v) { const q = VIEWS[v]; this.cam.position.copy(this.fit(q)); this.ctl.target.copy(q.at); this.ctl.minDistance = q.min; this.ctl.maxDistance = q.max; this.ctl.update(); }
   fit(q) { const k = Math.max(1, 1.25 / (this.cam.aspect || 1.5)); return q.pos.clone().sub(q.at).multiplyScalar(k).add(q.at); }
   setView(v, instant) {
-    this.view = v; this.offset(); const q = VIEWS[v], bench = v === 'bench';
-    this.car.group.visible = !bench; this.engine.group.visible = !(bench && this.box); if (this.box) this.box.group.visible = bench; if (!bench && this.box) for (const id of [...this.box.off]) this.box.setOff(id, false); this.mount(); this.ctl.maxPolarAngle = Math.PI * (v === 'lift' ? .93 : .505); if (!bench) for (const id of [...this.engine.off]) if (id !== 'cover' || this.box) this.engine.setOff(id, false); this.engine.set({ bench, ...(bench ? {} : { section: false }) });
+    if (v === 'cabin' || this.view === 'cabin') instant = true; this.view = v; const cb = v === 'cabin', gm = this.car.glassMat; this.cam.fov = VIEWS[v].fov || 38; this.cam.near = cb ? .08 : .3; gm.userData.o ??= gm.opacity; gm.opacity = cb ? .06 : gm.userData.o; this.cabLamp.intensity = cb ? 26 : 0; this.offset(); const q = VIEWS[v], bench = v === 'bench';
+    this.car.group.visible = !bench; this.engine.group.visible = !(bench && this.box); if (this.box) this.box.group.visible = bench; if (!bench && this.box) for (const id of [...this.box.off]) this.box.setOff(id, false); this.mount(); this.ctl.maxPolarAngle = Math.PI * (v === 'lift' ? .93 : cb ? .72 : .505); if (!bench) for (const id of [...this.engine.off]) if (id !== 'cover' || this.box) this.engine.setOff(id, false); this.engine.set({ bench, ...(bench ? {} : { section: false }) });
     this.ctl.minDistance = 1; this.ctl.maxDistance = 90;
     const u = this.unit, at = bench ? (u.at || V(0, 1.3, 0)) : q.at;
-    if (bench && u.at && !instant) this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: at.clone().addScaledVector(u.dir.clone().normalize(), u.reach() * 1.72 * Math.max(1, 1.2 / this.cam.aspect)), a1: at, q: { ...q, max: u.max || 34 } }; else if (instant) this.jump(v); else this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: this.fit(q), a1: at, q };
-    const sc = this.sun.shadow.camera, big = v === 'car' || v === 'tail' || v === 'lift', d = big ? 27 : u.max ? 18 : 9; Object.assign(sc, { left: -d, right: d, top: d, bottom: -d, near: 2, far: 75 }); sc.updateProjectionMatrix();
+    if (bench && u.at && !instant) this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: at.clone().addScaledVector(u.dir.clone().normalize(), u.reach() * 1.72 * Math.max(1, 1.2 / this.cam.aspect)), a1: at, q: { ...q, max: u.max || 34 } }; else if (instant) { this.fly = null; this.jump(v); } else this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: this.fit(q), a1: at, q };
+    const sc = this.sun.shadow.camera, big = v === 'car' || v === 'tail' || v === 'lift' || cb, d = big ? 27 : u.max ? 18 : 9; Object.assign(sc, { left: -d, right: d, top: d, bottom: -d, near: 2, far: 75 }); sc.updateProjectionMatrix();
     this.sun.target.position.set(0, 0, big ? -12 : 0); this.sun.position.set(big ? 9 : 5, 27, big ? 6 : 12); this.lamp.intensity = v === 'bay' ? 170 : bench ? 110 : 0; this.trouble.intensity = v === 'lift' ? 60 : 0;
   }
   hover(o) {
@@ -99,13 +102,19 @@ export class Scene3D {
     this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.offset();
   }
   // al banco sposta il pezzo a destra, per lasciare spazio all'elenco di smontaggio
-  offset() { const s = this.view === 'bench' && this.w > 820 ? 130 : 0; s ? this.cam.setViewOffset(this.w, this.h, -s, 0, this.w, this.h) : this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); }
+  offset() { const big = this.w > 820, x = big && this.view === 'bench' ? 130 : 0, y = big ? this.view === 'cabin' ? 90 : 55 : 0; big ? this.cam.setViewOffset(this.w, this.h, -x, y, this.w, this.h) : this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); }
   // toglie ciò che sta fra l'occhio e il pezzo: carrello, colonne, carter smontati
   unveil() {
     const c = this.cam.position, t = this.ctl.target, dx = t.x - c.x, dz = t.z - c.z, L2 = dx * dx + dz * dz || 1;
     for (const [g, p, rad] of this.shop.userData.obst) { const k = ((p.x - c.x) * dx + (p.z - c.z) * dz) / L2, q = Math.max(0, Math.min(1, k)), d = Math.hypot(c.x + dx * q - p.x, c.z + dz * q - p.z); g.visible = this.view === 'bench' ? k > 1.1 && d > rad * .4 : d > rad; }
     const u = this.unit; if (this.view !== 'bench' || !u.mv) return; let back = false;
     for (const m of u.mv) { const a = u.amt[m.id] ?? 0, big = ['case', 'wheel', 'drum'].includes(m.id), front = big && a > .3 && c.clone().sub(t).setY(0).normalize().dot(m.v.clone().setY(0).normalize()) > .1; if (u.off.has(m.id) && (front || this.hideOff && a > .9)) { m.g.visible = false; m.veil = true; } else if (m.veil) { m.g.visible = true; m.veil = false; back = true; } } if (back) u.set({});
+  }
+  // comandi che si muovono nell'abitacolo
+  inside(m, dt) {
+    const I = this.car.cabinIn, e = (o, k, v) => o.rotation[k] += (v - o.rotation[k]) * Math.min(1, dt * 9), g = m.kind === 'manual' ? m.gear : 0; I.sw.rotation.z = m.wheelA !== undefined ? -m.wheelA * Math.PI / 180 : -(m.pull || 0) * .25;
+    I.pedals.forEach((p, i) => e(p, 'x', -.24 * ([m.clutchPedal, m.ped ?? (m.brake ? 1 : 0), m.throttle][i] || 0))); e(I.hand, 'x', m.hand ? -.5 : -.04);
+    e(I.lever, 'x', g ? g % 2 ? .24 : -.24 : m.sel === 'D' ? -.22 : m.sel === 'P' ? .22 : 0); e(I.lever, 'z', g ? (1.5 - Math.ceil(g / 2) + .5) * .2 : 0); if (m.blow !== undefined) { e(I.knobs[0], 'z', (m.hot - .5) * 4.4); e(I.knobs[1], 'z', (m.blow / 4 - .5) * 4.4); }
   }
   update(sim, dt, fault) {
     if (this.canvas.parentElement.clientWidth !== this.w || this.canvas.parentElement.clientHeight !== this.h) this.resize();
@@ -117,7 +126,7 @@ export class Scene3D {
     // ponte sollevatore e movimento della scocca sulle sospensioni
     this.carY += ((this.view === 'lift' ? 14.5 : 0) - this.carY) * (1 - Math.exp(-dt * 2.4)); const by = this.mod === 'susp' && this.view !== 'lift' ? sim.bodyY || 0 : 0, wy = this.mod === 'susp' ? sim.wheelY || 0 : 0; c.group.position.y = this.carY + by; this.engine.group.position.y += this.view === 'bench' ? 0 : this.carY + by; this.shop.userData.arms.position.y = this.carY + .75; this.shop.userData.arms.visible = this.carY > .1;
     if (this.mod === 'susp') { this.car.wheels.forEach(([w]) => w.parent.position.y = -.35 + wy); for (const k of ['susL', 'susR']) this.under.userData[k].setSimple(wy); } else if (this.wasSusp) this.car.wheels.forEach(([w]) => w.parent.position.y = -.35); this.wasSusp = this.mod === 'susp'; this.under.visible = this.exh.line.visible = this.carY > .3 || this.view === 'tail' || this.view === 'lift';
-    this.unveil();
+    if (this.view === 'cabin') this.inside(sim, dt); this.unveil();
     this.fanA += ((sim.fan ? 14 : 0) - this.fanA) * dt * 1.2; c.fan.rotation.z += this.fanA * dt;
     const run = sim.rpm > 100, col = { blue: 0x7f9fd0, white: 0xffffff, black: 0x17181a }[fault.smoke];
     this.puff(this.smoke, run && c.group.visible, col ?? 0xcfd4d8, c.tail.clone().setY(c.tail.y + this.carY), V(0, .5, -2.2 - sim.throttle * 4), .75, dt, fault.smoke ? (fault.smoke === 'blue' ? .34 + sim.throttle * .3 : .5) : .05);

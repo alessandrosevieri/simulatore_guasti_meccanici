@@ -9,7 +9,7 @@ export class Sound {
   }
   chassis(m, s, d) {
     const v = m.kmh || 0, ch = m.F || m.road !== undefined;
-    return { leak: d.leak || 0, shield: s.shield ? Math.exp(-(((m.rpm - 2000) / 260) ** 2)) : 0, road: ch ? Math.min(1, v / 130) * (m.road === 'sconnessa' ? 1.8 : 1) : 0, scr: s.scrape && m.ped > .06 && v > 1 ? s.scrape * Math.min(1, .3 + m.ped) : 0,
+    return { leak: d.leak || 0, shield: s.shield ? Math.exp(-(((m.rpm - 2000) / 260) ** 2)) : 0, road: m.flow !== undefined ? m.flow / 390 * .8 : ch ? Math.min(1, v / 130) * (m.road === 'sconnessa' ? 1.8 : 1) : 0, scr: s.scrape && m.ped > .06 && v > 1 ? s.scrape * Math.min(1, .3 + m.ped) : 0,
       hum: s.hum ? Math.min(1, v / 55) : 0, humf: 45 + v * 2.4, click: s.click && v > 1 && v < 32 ? .8 + v * .22 : 0, clunk: m.clunk || 0, soft: s.clunk === 'soft' ? 1 : 0 };
   }
   update(sim, fault, order, view) {
