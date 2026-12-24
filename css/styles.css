@@ -107,6 +107,10 @@ input:not([type]),input[type=number],input[type=text]{width:100%;margin-top:3px;
 #report table{margin:4px 0 12px}#report td:last-child{text-align:right;font-family:var(--num)}#report td:first-child{font-family:var(--f);white-space:normal}#report small{display:block;color:var(--dim)}#report .main{width:100%}.tot td{font-weight:700}
 .mark-big{font-size:26px;font-weight:700;margin:0}.mark-big span{display:block;font-size:14px;font-weight:400;color:var(--dim)}
 .teach{margin-top:22px}
+.stu .doc,.given .setup,.given #role,.play #role{display:none}
+#role{margin-top:28px;background:none;border-color:transparent;color:var(--dim);font-size:13px;padding:6px 0;text-decoration:underline}
+#linkTxt{font-size:13px}
+@keyframes flash{50%{border-color:var(--act);background-color:#6b4310;box-shadow:0 0 0 4px var(--act)}}.flash{animation:flash .8s 5}
 #hud{background:var(--raise);border-radius:8px;padding:10px 12px;margin-bottom:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}#hud b{font-family:var(--num)}
 .play .setup,.play #timer,.play #dots,.play .teach,.play #t-diag h2{display:none}
 /* sfida: tabellone leggibile dal fondo dell'aula */
@@ -126,3 +130,4 @@ input:not([type]),input[type=number],input[type=text]{width:100%;margin-top:3px;
 @media(max-width:1080px){#snd{display:none}.app{grid-template-columns:minmax(0,1fr) 340px}}
 @media(max-width:820px){.ch-two{grid-template-columns:1fr}.app{display:block;height:auto}.stage{height:86vh;min-height:620px}.side{border-left:0;overflow:visible}.job{width:calc(100% - 28px);padding:8px 12px;font-size:14px}.views{top:auto;bottom:208px;left:14px;right:14px;flex-flow:row wrap}.views button,.bayc{font-size:13px;padding:6px 9px}.bayc{top:112px}.strip{width:220px;max-height:200px}.shift{flex-wrap:wrap;bottom:206px;padding:6px 10px;gap:8px}.gears .views{bottom:306px}.hint{top:160px}.info{bottom:290px}.instr{bottom:290px;width:180px}.dash{gap:9px;padding:6px 10px}.mark.off{display:none}.thr{min-width:50px}.ign{padding:8px;white-space:normal}.dash{flex-wrap:wrap;height:auto}#clus{height:auto;width:100%;max-width:340px;margin:auto;order:-1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.ch-box>.ch-form{max-width:460px}

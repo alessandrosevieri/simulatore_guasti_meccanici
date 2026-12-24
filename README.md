@@ -10,11 +10,17 @@ Freni: a disco e a tamburo. Sospensioni: McPherson, quadrilateri e posteriore a 
 
 W acceleratore, C frizione (cambio manuale), S freno, 1-5 marce, N folle, A avvia o spegni. I tasti si possono tenere premuti insieme.
 
+## Docente e studenti
+
+Chi apre il sito vede la pagina dello studente: allenamento guidato con guasti a sorpresa e ingresso nelle sfide. In fondo al pannello, "Area docente" mostra scelta del caso, modalità, costo orario, sfida e il pulsante che copia il link di una prova già impostata. Chi apre quel link non può cambiare le scelte.
+
+L'area docente non è protetta da password: un sito statico non può farlo in modo sicuro.
+
 ## Modalità
 
 - **Guidata**: mostra l'esito di ogni misura, dà suggerimenti e alla fine il preventivo già svolto.
 - **Verifica**: una sola consegna. Punteggio su 100: diagnosi 50, metodo 25, tempo 15, preventivo 10. La scheda finale si copia con un pulsante.
-- **Sfida in classe**: il docente apre una stanza, gli studenti entrano con un codice e un soprannome e ricevono tutti lo stesso guasto nello stesso momento. Chi risolve prima prende più punti. Voto finale a classifica, dal punteggio o assente.
+- **Sfida in classe**: il docente apre una stanza dall'area docente, gli studenti entrano con un codice e un soprannome e ricevono tutti lo stesso guasto nello stesso momento. Chi risolve prima prende più punti. Voto finale a classifica, dal punteggio o assente.
 
 La sfida collega i browser tra loro (WebRTC). Per l'incontro usa il server pubblico gratuito di PeerJS, senza garanzie di funzionamento: si può usare un server proprio aggiungendo `?broker=nome:porta/percorso` all'indirizzo. Nomi e punteggi non vengono salvati.
 

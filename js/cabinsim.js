@@ -4,7 +4,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), noise = a => (Math.rando
 export class CabinSim extends Drive {
   constructor(c, kind) { super(c); Object.assign(this, { kind, blow: 0, hot: .5, ac: false, flow: 0, Tout: 28, Tev: 28, lowP: 6, highP: 6, win: c.sim.cable ? .35 : 1, cmd: 0, amp: 0, wmove: 0, target: .5, wheelA: 0, rackA: 0, effort: 0 }); }
   step(dt) {
-    const s = this.s; this.drive(dt, this.brake ? 7 : 0);
+    const s = this.s; this.drive(dt, this.brake ? 7 : 0); if (this.kind === 'porta') { this.rpm = 0; this.wm = this.running && this.cmd && !s.motor ? s.cable ? 1.35 : this.wmove ? s.guide ? .45 : 1 : .15 : 0; }
     if (this.kind === 'clima') {                 // aria: ventola -> filtro -> evaporatore -> miscelazione
       const f = this.running ? [0, 120, 200, 290, 390][s.resistor && this.blow < 4 ? 0 : this.blow] * (s.filter ? .32 : 1) : 0; this.flow += (f - this.flow) * Math.min(1, dt * 2.5);
       const on = this.ac && this.running && this.flow > 20; const pl = on ? s.gas ? .7 : 2.1 : 6, ph = on ? s.gas ? 6.8 : 14.5 : 6; this.lowP += (pl - this.lowP) * dt * .8; this.highP += (ph - this.highP) * dt * .8;
