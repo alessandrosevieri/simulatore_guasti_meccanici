@@ -20,7 +20,7 @@ export class HvSim extends Drive {
     this.wr = v / .31 * 9.55 * (this.hev ? 3.3 : 9.2); this.nM = this.wr; this.ws = this.hev ? ((1 + RHO) * this.wc - this.wr) / RHO : 0; this.rpm = this.hev ? this.wc : 0; this.diesel = false;
     const load = Math.abs(P) / max; this.Tinv += ((this.running ? 42 + load * 38 + (s.pump ? 62 : 0) : 30) - this.Tinv) * dt * .25; this.Tbat += ((this.running ? 31 + load * 8 + (s.fan ? 20 : 0) : 28) - this.Tbat) * dt * .2; const v12 = s.aux ? 10.9 : this.running ? s.dcdc ? 11.7 : 14.2 : 12.5; this.V12 += (v12 - this.V12) * Math.min(1, dt * 2);
     this.jerk = s.reso && this.running && this.throttle > .05 ? Math.sin(this.t * 19) : 0; if (this.jerk) this.kmh = Math.max(0, this.kmh + this.jerk * .25);
-    this.mode = !this.running ? this.charging ? 'In ricarica' : this.plug ? '' : 'Spento' : this.Preg > .8 ? 'Frenata rigenerativa' : this.hev ? this.wc > 500 ? gen > 3 ? 'Benzina: guida e ricarica' : 'Benzina ed elettrico' : want > .5 ? 'Trazione elettrica' : 'Pronto (READY)' : want > .5 ? 'Trazione elettrica' : 'Pronto (READY)'; this.wm = this.running && this.kmh > 2 ? .25 + this.kmh / 90 : 0;
+    this.mode = !this.running ? this.charging ? 'In ricarica' : this.plug ? '' : 'Spento' : this.Preg > .8 ? 'Frenata rigenerativa' : this.hev ? this.wc > 500 ? gen > 3 ? 'Benzina: guida e ricarica' : 'Benzina ed elettrico' : want > .5 ? 'Trazione elettrica' : 'Pronto (READY)' : want > .5 ? 'Trazione elettrica' : 'Pronto (READY)'; this.ev = this.running && this.kmh > .5 ? this.kmh : 0; this.evl = Math.min(1, (want + this.Preg) / max);
   }
   get rpmNow() { return this.rpm; }
 }

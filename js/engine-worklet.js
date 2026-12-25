@@ -12,7 +12,7 @@ class EngineVoice extends AudioWorkletProcessor {
   process(_, out) {
     const o = out[0][0], p = this.p, R = this.R;
     for (let i = 0; i < o.length; i++) {
-      this.r += (p.rpm - this.r) * .0004; this.g += ((p.rpm > 60 ? p.gain : 0) - this.g) * .0006; this.t += 1 / sampleRate;
+      this.r += (p.rpm - this.r) * .0004; this.g += ((p.rpm > 60 || p.ev ? p.gain : 0) - this.g) * .0006; this.t += 1 / sampleRate;
       let ex = 0, tk = 0, kn = 0;
       this.ph += this.r / 120 / sampleRate; if (this.ph >= 1) this.ph -= 1;
       const k = Math.floor(this.ph * (p.order ? p.order.length : 4));
@@ -43,13 +43,16 @@ class EngineVoice extends AudioWorkletProcessor {
       if (p.grind) s += wn * .5 * (Math.sin(2 * Math.PI * (this.gr = ((this.gr || 0) + 95 / sampleRate) % 1)) > .1 ? 1 : .15);
       if (p.leak) s += p.leak * (this.w * this.n * 2.2 + wn * this.n * .35);
       this.wg = (this.wg || 0) + ((p.wm ? 1 : 0) - (this.wg || 0)) * .0008; if (this.wg > .001) { this.wf = (this.wf || 0) + ((p.wm || .2) - (this.wf || 0)) * .0004; const q = this.wq = ((this.wq || 0) + (170 + 330 * this.wf) / sampleRate) % 1; s += this.wg * (.34 * Math.sin(2 * Math.PI * q) + .2 * Math.sin(6 * Math.PI * q) + .1 * Math.sin(2 * Math.PI * 7 * q) + this.w * .35) * (.85 + .15 * Math.sin(this.t * 70)) + (p.wm === .45 ? wn * .12 * Math.max(0, Math.sin(this.t * 23)) : 0); }
+      // trazione elettrica: sibilo continuo che sale con la velocita', senza battiti (mai modularlo in ampiezza: sembra un elicottero)
+      this.ve = (this.ve || 0) + ((p.ev || 0) - (this.ve || 0)) * .0002; this.le = (this.le || 0) + ((p.evl || 0) - (this.le || 0)) * .0002;
+      if (this.ve > .3) { const v = this.ve, q = this.eq = ((this.eq || 0) + (90 + v * 11) / sampleRate) % 1, h = this.eh = ((this.eh || 0) + (240 + v * 27.3) / sampleRate) % 1, A = Math.min(1, v / 12) * (.35 + .65 * this.le), T = 2 * Math.PI; s += A * (.26 * Math.sin(T * q) + .09 * Math.sin(2 * T * q) + .09 * Math.sin(T * h)) + wn * .02 * Math.min(1, v / 60); }
       if (p.shield) s += p.shield * .5 * Math.sin(2 * Math.PI * (this.sh = ((this.sh || 0) + 1130 / sampleRate) % 1)) * (this.ph * 8 % 1 < .3 ? 1 : .1);
       if (p.road) s += this.w * p.road * 1.1;
       if (p.scr) s += p.scr * (.35 * Math.sin(2 * Math.PI * (this.sc = ((this.sc || 0) + 2350 / sampleRate) % 1)) * (.7 + .3 * Math.sin(this.t * 60)) + wn * .25);
       if (p.hum) s += p.hum * .6 * Math.sin(2 * Math.PI * (this.hu = ((this.hu || 0) + p.humf / sampleRate) % 1)) * (.75 + .25 * Math.sin(2 * Math.PI * (this.hv = ((this.hv || 0) + p.humf / 11 / sampleRate) % 1)));
       if (p.click) { this.cl = (this.cl || 0) + p.click / sampleRate; if (this.cl >= 1) { this.cl -= 1; R.tick.y1 += 1.2; R.knock.y1 += .5; } }
       if (p.clunk !== this.ck) { if (this.ck !== undefined && p.clunk > this.ck) { this.live = 1; if (p.soft) { R.tick.y1 += .9; R.knock.y1 += .7; } else { R.knock.y1 += 2.4; R.knock2.y1 += 2.6; } } this.ck = p.clunk; } this.live = (this.live || 0) * .99995;
-      if (p.rpm < 60 && (p.nout > 5 || p.grind || p.road > .01 || this.wg > .001 || this.live > .1)) { o[i] = Math.tanh(s * .42) * p.gain * .7; continue; }
+      if (p.rpm < 60 && !p.ev && (p.nout > 5 || p.grind || p.road > .01 || this.wg > .001 || this.live > .1)) { o[i] = Math.tanh(s * .42) * p.gain * .7; continue; }
       o[i] = Math.tanh(s * .42) * this.g * .7;
     }
     for (let c = 1; c < out[0].length; c++) out[0][c].set(o);
