@@ -129,7 +129,7 @@ const cabinIn = buildInterior(); car.add(cabinIn.group);
   patch(r => front(r) && Math.abs(r.x) < 4.7, -1.55, .1, .03, M.dark, null, car); for (let i = 0; i < 5; i++) patch(r => front(r) && Math.abs(r.x) < 4.6, -1.42 + i * .32, -1.32 + i * .32, .07, M.plastic, null, car, 1);
   const plate = label(512, 110, (g, w, h) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d4fa0'; g.fillRect(0, 0, 44, h); g.fillRect(w - 44, 0, 44, h); g.fillStyle = '#111'; g.font = 'bold 84px Arial'; g.textAlign = 'center'; g.fillText('DIDATTICA', w / 2, 86, 400); });
   sticker(plate, 5.2, 1.1, V(0, .75, 7.75), car); sticker(plate, 5.2, 1.1, V(0, 2.5, -32.72), car, [0, Math.PI, 0]);
-  mesh(cylZ(.32, 1.6), M.steel, null, V(5, -2.25, -32.4), car); mesh(cylZ(.26, 1.62), M.dark, null, V(5, -2.25, -32.42), car);
+  const tip = new THREE.Group(); car.add(tip); mesh(cylZ(.32, 1.6), M.steel, null, V(5, -2.25, -32.4), tip); mesh(cylZ(.26, 1.62), M.dark, null, V(5, -2.25, -32.42), tip);
 
   /* ---- vano motore ---- */
   const lin = M.paintIn;
@@ -190,7 +190,7 @@ const cabinIn = buildInterior(); car.add(cabinIn.group);
   for (const s of [-1, 1]) mesh(box(.3, .12, 1.2, .04), M.steel, 'hood', V(s * 5.7, -.42, .35), hood);
   const prop = new THREE.Group(); prop.position.set(-5.3, 3.75, 4.9); bay.add(prop); const rod = mesh(cyl(.06, 1, 12).translate(0, .5, 0), M.steel, 'hood', null, prop);
 
-  return { group: car, wheels, bay, cabinIn, glassMat, hood, fan, prop, rod, air, tail: V(5, -2.2, -33.6) };
+  return { group: car, wheels, bay, cabinIn, glassMat, hood, fan, prop, rod, air, tip, tail: V(5, -2.2, -33.6) };
 }
 
 export function wheel(s, z, parent, bare) {

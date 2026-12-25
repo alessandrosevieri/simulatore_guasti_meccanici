@@ -93,6 +93,7 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/cluster.js`: quadro strumenti analogico
 - `js/quotes.js`: tempi, ricambi e preventivo
 - `js/service.js`, `js/servicedata.js`: intervento completo; nel secondo file ci sono risposte del cliente, interventi, operazioni finali, protezioni e rifiuti
+- `js/power3d.js`: quello che si vede sull'auto elettrica e ibrida nel vano e sotto (il banco è in `js/hv3d.js`). L'elettrica non ha motore termico, scarico, serbatoio né contagiri
 - `js/lezioni.js`: testi e prove delle lezioni, da correggere qui. `js/lezioni-prove.js`: grandezze e prove automatiche. `js/lezioni-ui.js`: pagina delle lezioni
 - `js/segnalazioni.js`: pulsante e cartelle delle segnalazioni
 - `js/challenge.js`: stanza del docente, verifica e sfida

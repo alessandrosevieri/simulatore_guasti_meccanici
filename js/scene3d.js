@@ -14,6 +14,7 @@ import { buildNet } from './net3d.js';
 import { buildCare } from './care3d.js';
 import { buildTrans } from './trans3d.js';
 import { buildHv } from './hv3d.js';
+import { buildPower } from './power3d.js';
 import { buildCar, buildWorkshop, GROUND } from './car3d.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -75,9 +76,14 @@ export class Scene3D {
     if (this.box) { this.box.dispose(); this.box = null; } this.mod = mod; this.hover(null); if (mod === 'engine') return;
     this.box = mod === 'gear' ? buildGearbox(kind) : mod === 'brakes' ? buildBrakes(kind) : mod === 'susp' ? buildSuspension(kind) : mod === 'cabin' ? buildCabinUnit(kind) : mod === 'fluids' ? buildFluids(kind) : mod === 'feed' ? buildFeed(kind) : mod === 'elec' ? buildElec(kind) : mod === 'hv' ? buildHv(kind) : mod === 'emis' ? buildEmis(kind) : mod === 'trans' ? buildTrans(kind) : mod === 'net' ? buildNet(kind) : mod === 'care' ? buildCare(kind) : buildExhaust(kind === 'd'); this.boxKind = kind; this.scene.add(this.box.group); this.box.group.visible = false;
   }
+  // auto elettrica o ibrida: nel vano, sotto e nell'abitacolo c'è solo quello che ha davvero
+  setPower(kind) {
+    if (this.power) { this.power.dispose(); this.power = null; } this.pk = kind || null; const bev = kind === 'bev'; if (kind) { this.power = buildPower(kind); this.car.group.add(this.power.group); }
+    this.car.bay.traverse(o => { if (o.userData.info === 'airbox') o.visible = !bev; }); this.under.traverse(o => { if (o.userData.info === 'fueltank') o.visible = !bev; }); this.hoses.visible = this.car.tip.visible = !bev; this.car.cabinIn.pedals[0].visible = !kind;
+  }
   // al banco l'organo sta da solo; nelle altre viste freni, sospensioni e scarico sono montati sull'auto
   mount() {
-    const b = this.box, m = this.mod, ch = b && !['gear', 'engine', 'cabin', 'fluids', 'feed', 'elec', 'hv', 'emis', 'trans', 'net', 'care'].includes(m), bench = this.view === 'bench', rear = this.boxKind === 'drum' || this.boxKind === 'rear', on = ch && !bench; this.exh.group.visible = m !== 'exhaust';
+    const b = this.box, m = this.mod, ch = b && !['gear', 'engine', 'cabin', 'fluids', 'feed', 'elec', 'hv', 'emis', 'trans', 'net', 'care'].includes(m), bench = this.view === 'bench', rear = this.boxKind === 'drum' || this.boxKind === 'rear', on = ch && !bench; this.exh.group.visible = m !== 'exhaust' && this.pk !== 'bev';
     this.under.userData.susR.group.visible = !(on && m === 'susp' && !rear); this.car.wheels.forEach(([w, s, a]) => w.parent.visible = !(on && m !== 'exhaust' && s > 0 && (a < -5) === rear)); if (!b) return; b.group.visible = bench || on;
     if (!ch) return; (on ? this.car.group : this.scene).add(b.group); b.group.position.set(0, 0, 0); if (m === 'exhaust') b.carMode(on); else if (on) b.group.position.set(7.55, -.35, rear ? -26.6 : -1.4); b.set({ bench });
   }
@@ -88,7 +94,7 @@ export class Scene3D {
   fit(q) { const k = Math.max(1, 1.25 / (this.cam.aspect || 1.5)); return q.pos.clone().sub(q.at).multiplyScalar(k).add(q.at); }
   setView(v, instant) {
     if (v === 'cabin' || this.view === 'cabin') instant = true; this.view = v; const cb = v === 'cabin', gm = this.car.glassMat; this.cam.fov = VIEWS[v].fov || 38; this.cam.near = cb ? .08 : .3; gm.userData.o ??= gm.opacity; gm.opacity = cb ? .06 : gm.userData.o; this.cabLamp.intensity = cb ? 26 : 0; this.offset(); const q = VIEWS[v], bench = v === 'bench';
-    this.car.group.visible = !bench; this.engine.group.visible = !(bench && this.box); if (this.box) this.box.group.visible = bench; if (!bench && this.box) for (const id of [...this.box.off]) this.box.setOff(id, false); this.mount(); this.ctl.maxPolarAngle = Math.PI * (v === 'lift' ? .93 : cb ? .72 : .505); if (!bench) for (const id of [...this.engine.off]) if (id !== 'cover' || this.box) this.engine.setOff(id, false); this.engine.set({ bench, ...(bench ? {} : { section: false }) });
+    this.car.group.visible = !bench; this.engine.group.visible = !(bench && this.box) && this.pk !== 'bev'; if (this.box) this.box.group.visible = bench; if (!bench && this.box) for (const id of [...this.box.off]) this.box.setOff(id, false); this.mount(); this.ctl.maxPolarAngle = Math.PI * (v === 'lift' ? .93 : cb ? .72 : .505); if (!bench) for (const id of [...this.engine.off]) if (id !== 'cover' || this.box) this.engine.setOff(id, false); this.engine.set({ bench, ...(bench ? {} : { section: false }) });
     this.ctl.minDistance = 1; this.ctl.maxDistance = 90;
     const u = this.unit, at = bench ? (u.at || V(0, 1.3, 0)) : q.at;
     if (bench && u.at && !instant) this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: at.clone().addScaledVector(u.dir.clone().normalize(), u.reach() * 1.72 * Math.max(1, 1.2 / this.cam.aspect)), a1: at, q: { ...q, max: u.max || 34 } }; else if (instant) { this.fly = null; this.jump(v); } else this.fly = { t: 0, p0: this.cam.position.clone(), a0: this.ctl.target.clone(), p1: this.fit(q), a1: at, q };
