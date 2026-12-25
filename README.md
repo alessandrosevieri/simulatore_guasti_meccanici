@@ -1,10 +1,10 @@
 # Banco diagnosi officina
 
-Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano pezzo per pezzo motore, cambio, freni, sospensioni, scarico, abitacolo, circuiti di acqua, olio e freni, frizione, iniezione, sovralimentazione, avviamento e ricarica, EGR e AdBlue, differenziale e trazione integrale, luci, airbag, rete tra le centraline, radar e telecamera, veicoli ibridi ed elettrici e si cercano 191 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
+Simulatore didattico 3D di officina: si apre il cofano, si esplora il vano motore, si smontano pezzo per pezzo motore, cambio, freni, sospensioni, scarico, abitacolo, circuiti di acqua, olio e freni, frizione, iniezione, sovralimentazione, avviamento e ricarica, EGR e AdBlue, differenziale e trazione integrale, luci, airbag, rete tra le centraline, radar e telecamera, accensione, assetto delle ruote, tagliando programmato, veicoli ibridi ed elettrici e si cercano 214 guasti con strumenti di misura e scanner diagnostico. Funziona nel browser, su qualsiasi sistema operativo.
 
 Motori: 3 in linea, 4 in linea, V6; benzina o diesel.
 Cambi: manuale 5 marce, doppia frizione (DSG), automatico 6 marce, CVT.
-Freni: a disco e a tamburo. Sospensioni: McPherson, quadrilateri e posteriore a ponte torcente. Scarico: benzina (catalizzatore) e diesel (filtro antiparticolato). Abitacolo: climatizzazione, porta e alzacristalli, sterzo. Circuiti con il percorso del liquido visibile: raffreddamento, lubrificazione, freni con ABS ed ESP, frizione idraulica. Iniezione: indiretta, diretta benzina, common rail. Sovralimentazione: turbo a geometria fissa e variabile, compressore volumetrico. Avviamento e ricarica con il percorso della corrente. EGR e AdBlue con catalizzatore SCR. Differenziale aperto e autobloccante, trazione integrale con giunto a controllo elettronico. Luci con parete di prova, airbag e cinture con la prova d'urto al rallentatore, rete CAN con messaggi e oscilloscopio, radar, telecamera e sensori di parcheggio. Elettrico e ibrido, con procedura di messa in sicurezza dell'alta tensione.
+Freni: a disco e a tamburo. Sospensioni: McPherson, quadrilateri e posteriore a ponte torcente. Scarico: benzina (catalizzatore) e diesel (filtro antiparticolato). Abitacolo: climatizzazione, porta e alzacristalli, sterzo. Circuiti con il percorso del liquido visibile: raffreddamento, lubrificazione, freni con ABS ed ESP, frizione idraulica. Iniezione: indiretta, diretta benzina, common rail. Sovralimentazione: turbo a geometria fissa e variabile, compressore volumetrico. Avviamento e ricarica con il percorso della corrente. EGR e AdBlue con catalizzatore SCR. Differenziale aperto e autobloccante, trazione integrale con giunto a controllo elettronico. Luci con parete di prova, airbag e cinture con la prova d'urto al rallentatore, rete CAN con messaggi e oscilloscopio, radar, telecamera e sensori di parcheggio. Accensione con candela ingrandita e alta tensione, banco assetto con prova su strada, piano dei tagliandi. Elettrico e ibrido, con procedura di messa in sicurezza dell'alta tensione.
 
 ## Tastiera
 
@@ -69,6 +69,7 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/emisfaults.js`, `js/emissim.js`, `js/emis3d.js`: EGR e AdBlue
 - `js/transfaults.js`, `js/transsim.js`, `js/trans3d.js`: differenziale e trazione integrale
 - `js/netfaults.js`, `js/netsim.js`, `js/net3d.js`: luci, airbag, rete CAN, radar e telecamera
+- `js/carefaults.js`, `js/caresim.js`, `js/care3d.js`: accensione, assetto e tagliando
 - `js/cluster.js`: quadro strumenti analogico
 - `js/quotes.js`: tempi, ricambi e preventivo
 - `js/service.js`, `js/servicedata.js`: intervento completo; nel secondo file ci sono risposte del cliente, interventi, operazioni finali, protezioni e rifiuti

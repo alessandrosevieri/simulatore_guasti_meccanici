@@ -2,6 +2,7 @@
 const TAU = Math.PI * 2, A0 = Math.PI * .75, SW = Math.PI * 1.5;
 const lampBody = g => { g.beginPath(); g.moveTo(1, -9); g.quadraticCurveTo(13, -8, 13, 0); g.quadraticCurveTo(13, 8, 1, 9); g.closePath(); g.stroke(); };
 const icon = {                                // simboli disegnati a tratto, 40x40 centrati
+  serv: g => { g.beginPath(); g.arc(-8, -7, 5, Math.PI * .75, Math.PI * 1.75, true); g.moveTo(-4, -4); g.lineTo(9, 9); g.stroke(); g.beginPath(); g.arc(10, 10, 2.4, 0, TAU); g.stroke(); },
   srs: g => { g.beginPath(); g.arc(-5, -9, 3, 0, TAU); g.moveTo(-6, -4); g.lineTo(-9, 6); g.lineTo(2, 7); g.lineTo(5, 13); g.moveTo(-6, -2); g.lineTo(4, 1); g.stroke(); g.beginPath(); g.arc(8, -3, 5.5, 0, TAU); g.stroke(); },
   adas: g => { g.strokeRect(-6, -8, 12, 7); g.beginPath(); g.moveTo(-9, -1); g.lineTo(9, -1); g.moveTo(-11, 12); g.lineTo(-7, 4); g.moveTo(11, 12); g.lineTo(7, 4); g.moveTo(0, 4); g.lineTo(0, 7); g.moveTo(0, 10); g.lineTo(0, 12); g.stroke(); },
   bulb: g => { g.beginPath(); g.arc(0, -2, 8, Math.PI * .8, Math.PI * .2); g.lineTo(4, 9); g.lineTo(-4, 9); g.closePath(); g.moveTo(-3, 12); g.lineTo(3, 12); g.stroke(); txt(g, '!', 11); },
@@ -16,7 +17,7 @@ const icon = {                                // simboli disegnati a tratto, 40x
   dpf: g => { g.strokeRect(-9, -7, 18, 14); g.beginPath(); g.moveTo(-15, 0); g.lineTo(-9, 0); g.moveTo(9, 0); g.lineTo(15, 0); g.stroke(); for (const [x, y] of [[-4, -3], [2, -1], [-2, 3], [5, 3], [5, -4]]) { g.beginPath(); g.arc(x, y, 1.6, 0, TAU); g.fill(); } }
 };
 function txt(g, s, px) { g.font = `700 ${px}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, 0, .5); }
-const LAMPS = [['turn', '#3ddc62'], ['low', '#3ddc62'], ['beam', '#4a9cff'], ['srs', '#ff4433'], ['adas', '#ffb21a'], ['bulb', '#ffb21a'], ['mil', '#ffb21a'], ['gear', '#ffb21a'], ['dpf', '#ffb21a'], ['abs', '#ffb21a'], ['eps', '#ff4433'], ['brake', '#ff4433'], ['oil', '#ff4433'], ['temp', '#ff4433'], ['bat', '#ff4433']];
+const LAMPS = [['serv', '#ffb21a'], ['turn', '#3ddc62'], ['low', '#3ddc62'], ['beam', '#4a9cff'], ['srs', '#ff4433'], ['adas', '#ffb21a'], ['bulb', '#ffb21a'], ['mil', '#ffb21a'], ['gear', '#ffb21a'], ['dpf', '#ffb21a'], ['abs', '#ffb21a'], ['eps', '#ff4433'], ['brake', '#ff4433'], ['oil', '#ff4433'], ['temp', '#ff4433'], ['bat', '#ff4433']];
 
 function face(W, H, d) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#0b0c0d'; g.fillRect(0, 0, W, H);
