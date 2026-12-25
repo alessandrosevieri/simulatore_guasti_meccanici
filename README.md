@@ -12,9 +12,21 @@ W acceleratore, C frizione (cambio manuale), S freno, 1-5 marce, N folle, A avvi
 
 ## Docente e studenti
 
-Chi apre il sito vede la pagina dello studente: allenamento guidato o intervento completo con guasti a sorpresa e ingresso con un codice. In fondo al pannello, "Area docente" mostra scelta del caso, modalità, costo orario, stanza e il pulsante che copia il link di una prova già impostata. Chi apre quel link non può cambiare le scelte.
+Chi apre il sito vede la pagina dello studente: allenamento guidato o intervento completo con guasti a sorpresa e ingresso con un codice.
 
-L'area docente non è protetta da password: un sito statico non può farlo in modo sicuro.
+Il docente apre il sito aggiungendo `?docente` all'indirizzo:
+
+    https://NOME.github.io/simulatore_guasti_meccanici/?docente
+
+Solo così, in fondo al pannello, compare "Area docente": scelta del caso, costo orario, stanza (anche la ripresa di una stanza interrotta) e il pulsante che copia il link di una prova già impostata. Chi apre quel link non può cambiare le scelte.
+
+Regola da mantenere in ogni modifica:
+
+- senza `?docente` il pulsante non compare e si apre sempre la vista studente, anche se il browser ricorda la vista docente;
+- i link delle prove (`?prova=`) e delle stanze (`?sfida=`) non contengono mai `?docente` e, se qualcuno lo aggiunge a mano, aprono comunque la vista studente;
+- nel portale della classe va messo l'indirizzo senza `?docente`.
+
+L'area docente non è protetta da password: un sito statico non può farlo in modo sicuro. `?docente` la nasconde agli studenti, ma chi conosce l'indirizzo può aprirla: non va condiviso.
 
 ## Modalità
 
