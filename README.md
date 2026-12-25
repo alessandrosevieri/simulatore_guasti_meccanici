@@ -18,11 +18,12 @@ Il docente apre il sito aggiungendo `?docente` all'indirizzo:
 
     https://NOME.github.io/simulatore_guasti_meccanici/?docente
 
-Solo così, in fondo al pannello, compare "Area docente": scelta del caso, costo orario, stanza (anche la ripresa di una stanza interrotta) e il pulsante che copia il link di una prova già impostata. Chi apre quel link non può cambiare le scelte.
+Solo così si apre la vista docente: scelta del caso, costo orario, stanza (anche la ripresa di una stanza interrotta) e il pulsante che copia il link di una prova già impostata. Chi apre quel link non può cambiare le scelte.
 
 Regola da mantenere in ogni modifica:
 
-- senza `?docente` il pulsante non compare e si apre sempre la vista studente, anche se il browser ricorda la vista docente;
+- la scritta "Area docente" non esiste più in nessuna pagina; con `?docente` si apre direttamente la vista docente e, in fondo, "Vedi come uno studente" mostra l'anteprima;
+- senza `?docente` nessun pulsante porta alla vista docente e si apre sempre la vista studente, anche se il browser ricorda la vista docente;
 - i link delle prove (`?prova=`), delle stanze (`?sfida=`) e delle lezioni (`?lezione=`) non contengono mai `?docente` e, se qualcuno lo aggiunge a mano, aprono comunque la vista studente;
 - nel portale della classe va messo l'indirizzo senza `?docente`.
 
