@@ -30,6 +30,7 @@ import { HV, HV_BENCH, SAFETY, BEFORE } from './hvfaults.js';
 import { drawCluster } from './cluster.js';
 import { quote, RATE, IVA } from './quotes.js';
 import { initChallenge } from './challenge.js';
+import { initService } from './service.js';
 import { Scene3D } from './scene3d.js';
 import { Sound } from './sound.js';
 import { Vector3 } from 'three';
@@ -38,7 +39,7 @@ const $ = id => document.getElementById(id), it = (v, d = 0) => v.toFixed(d).rep
 const KEY = 'banco_v3';
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, set(o) { try { localStorage.setItem(KEY, JSON.stringify({ ...this.get(), ...o })); } catch {} } };
 const saved = store.get();
-const S = { rate: saved.rate || RATE, slack: saved.slack ?? 1, mod: ['gear', 'brakes', 'susp', 'exhaust', 'cabin', 'fluids', 'feed', 'elec', 'hv', 'emis', 'trans'].includes(saved.mod) ? saved.mod : 'engine', ck: { brakes: 'disc', susp: 'mcp', cabin: 'clima', fluids: 'cool', feed: 'pfi', elec: 'start', hv: 'bev', emis: 'egr', trans: 'diff', ...saved.ck }, box: BOXES[saved.box] ? saved.box : 'manual', kind: LAYOUTS[saved.kind] ? saved.kind : 'i4', diesel: !!saved.diesel, mode: saved.mode === 'exam' ? 'exam' : 'guided', solved: saved.solved || [], view: 'car', tool: null, reads: {}, scan: false, stab: 'dtc', cleared: 0, tries: 0, t0: Date.now(), over: false };
+const S = { rate: saved.rate || RATE, slack: saved.slack ?? 1, mod: ['gear', 'brakes', 'susp', 'exhaust', 'cabin', 'fluids', 'feed', 'elec', 'hv', 'emis', 'trans'].includes(saved.mod) ? saved.mod : 'engine', ck: { brakes: 'disc', susp: 'mcp', cabin: 'clima', fluids: 'cool', feed: 'pfi', elec: 'start', hv: 'bev', emis: 'egr', trans: 'diff', ...saved.ck }, box: BOXES[saved.box] ? saved.box : 'manual', kind: LAYOUTS[saved.kind] ? saved.kind : 'i4', diesel: !!saved.diesel, mode: ['exam', 'full'].includes(saved.mode) ? saved.mode : 'guided', solved: saved.solved || [], view: 'car', tool: null, reads: {}, scan: false, stab: 'dtc', cleared: 0, fixed: false, tries: 0, t0: Date.now(), over: false };
 let scene, sim, fault; const sound = new Sound(), G = () => S.mod === 'gear', E = () => S.mod === 'engine', C = () => !G() && !E(), partInfo = {};
 const CF = { brakes: brakeFaults, susp: suspFaults, exhaust: exFaults, cabin: cabinFaults, fluids: fluidFaults, feed: feedFaults, elec: elecFaults, hv: hvFaults, emis: emisFaults, trans: transFaults }, TL = { ...chassisTools, cabin: cabinTools, fluids: fluidTools, feed: fluidTools, elec: fluidTools, hv: fluidTools, emis: fluidTools, trans: fluidTools }, RL = { ...chassisRefs, cabin: cabinRefs, fluids: fluidRefs, feed: fluidRefs, elec: fluidRefs, hv: fluidRefs, emis: fluidRefs, trans: fluidRefs }, DL = { ...chassisDecoys, cabin: cabinDecoys, fluids: fluidDecoys, feed: fluidDecoys, elec: fluidDecoys, hv: fluidDecoys, emis: fluidDecoys, trans: fluidDecoys }, PRE = { engine: '', gear: 'C', brakes: 'F', susp: 'S', exhaust: 'X', cabin: 'A', fluids: 'L', feed: 'I', elec: 'E', hv: 'H', emis: 'G', trans: 'T' }, KINDS = { gear: BOXES, brakes: BRAKES, susp: SUSP, cabin: CABIN, fluids: FLUIDS, feed: FEED, elec: ELEC, hv: HV, emis: EMIS, trans: TRANS };
 const HM = () => S.mod === 'hv', EM = () => S.mod === 'emis', TR = () => S.mod === 'trans', AWD = () => TR() && S.ck.trans === 'awd', FE = () => S.mod === 'feed', INJ = () => FE() && ['pfi', 'gdi', 'cr'].includes(S.ck.feed), EL = () => S.mod === 'elec', ES = () => EL() && S.ck.elec === 'start', FL = () => S.mod === 'fluids' || FE() || EL() || HM() || EM() || TR(), FB = () => S.mod === 'fluids' && S.ck.fluids === 'brake', FC = () => S.mod === 'fluids' && S.ck.fluids === 'clutch', BR = () => S.mod === 'brakes' || FB() || HM(), CL = () => G() && S.box === 'manual' || FC(), XE = () => E() || S.mod === 'exhaust' || FL(), CAB = () => S.mod === 'cabin', cab = k => CAB() && S.ck.cabin === k;
@@ -64,13 +65,14 @@ const pname = p => FL() ? fluidNames[p] : CAB() ? cabinNames[p] : C() ? chassisN
 /* ---------- caso ---------- */
 const build = f => FL() ? makeFluidCase(f, kindOf()) : CAB() ? makeCabinCase(f, kindOf()) : C() ? makeChassisCase(S.mod, f, kindOf()) : G() ? makeGearCase(f, S.box, S.diesel) : makeCase(f, S.kind, S.diesel);
 const newSim = c => EM() ? new EmisSim(c, kindOf()) : TR() ? new TransSim(c, kindOf()) : HM() ? new HvSim(c, kindOf()) : EL() ? new (ES() ? StartSim : ChargeSim)(c) : FE() ? new (INJ() ? InjSim : BoostSim)(c, kindOf()) : FL() ? new ({ cool: CoolSim, oil: OilSim, brake: BrakeCircSim, clutch: ClutchSim }[kindOf()])(c) : CAB() ? new CabinSim(c, kindOf()) : S.mod === 'brakes' ? new BrakeSim(c) : S.mod === 'susp' ? new SuspSim(c) : S.mod === 'exhaust' ? new ExhaustSim(c, S.diesel) : G() ? new GearSim(c, S.box, S.diesel) : new EngineSim(c);
+let svc = null; const FULL = () => S.mode === 'full' && !S.play;
 function newCase(id, ready) {                  // ready: caso già preparato dal computer del docente, senza la soluzione
   if (ready) fault = ready; else { const l = list(); let f = l.find(x => x.id === id); if (!f) { const p = l.filter(x => x.id !== fault?.id); f = p[Math.floor(Math.random() * p.length)]; } fault = build(f); }
   sim = newSim(fault);
   Object.assign(S, { reads: {}, scan: false, stab: 'dtc', cleared: 0, tries: 0, t0: Date.now(), over: false, hist: {}, queue: [], ev: false, hadBrake: false, triedReady: false, safe: new Set(), safeErr: 0, safeT: 0, ord: SAFETY.map(x => x.id).sort(() => Math.random() - .5) });
   scene.setEngine(S.kind, S.diesel); scene.setUnit(S.mod, kindOf()); asst = null; for (const k in partInfo) delete partInfo[k]; Object.assign(partInfo, cabinParts, fluidParts, engParts, chassisParts, G() ? gearPartInfo : {}); scene.unit.set({ section: false });
   $('caseText').textContent = fault.caseText; $('engTag').textContent = KINDS[S.mod] ? KINDS[S.mod][kindOf()] : `${LAYOUTS[S.kind].name}, ${S.diesel ? 'diesel' : 'benzina'}`;
-  $('fb').hidden = $('instr').hidden = true; $('diag').value = ''; $('thr').value = 0; $('clu').value = CAB() ? 50 : 0; $('confirm').disabled = $('diag').disabled = false; $('report').hidden = true; hint(); drawTools(); drawSafe(); drawShift(); selectTool(null); setView(FL() ? 'bench' : 'car'); drawReads(); drawScan(); drawRefs(); drawIgn(); marks();
+  $('fb').hidden = $('instr').hidden = true; $('diag').value = ''; $('thr').value = 0; $('clu').value = CAB() ? 50 : 0; $('confirm').disabled = $('diag').disabled = false; $('report').hidden = true; hint(); drawTools(); drawSafe(); drawShift(); selectTool(null); setView(FL() ? 'bench' : 'car'); drawReads(); drawScan(); drawRefs(); drawIgn(); marks(); $('tabSvc').hidden = !FULL(); svc?.reset(); if (!FULL() && !$('t-svc').hidden) openTab('tools');
 }
 function fillCases() {
   const l = list(), al = allFaults(); $('caseSel').innerHTML = '<option value="">A sorpresa</option>' + l.map(f => `<option value="${f.id}">${PRE[S.mod]}${al.indexOf(f) + 1}. ${f.label}</option>`).join('');
@@ -254,6 +256,7 @@ function selectTool(id) {
   else if (id === 'spessimetro' && scene.engine.st.cover) hint('Le valvole sono sotto il copritestata.', 'Smonta copritestata', () => openUp('cover'));
 }
 function measure(id) {
+  if (svc && !svc.gate()) return;
   const e = U().st, k = id.split('-')[0], off = U().off;
   if (C()) { if (!chassisCheck(id)) return; } else if (G()) {
     if (k === 'press') { if (!sim.running) return hint('La pressione si misura a motore acceso.', 'Avvia motore', () => ignition(true)); if (sim.throttle > .02 || sim.rpm > 1100) return hint('Rilascia l\'acceleratore: si misura al minimo.'); }
@@ -352,7 +355,7 @@ function gearTick() {
   let e; while ((e = sim.events.shift())) { hint(MSG[e]); if (e === 'stall') drawIgn(); } for (const b of $('sel').children) b.setAttribute('aria-pressed', String(sim.sel) === b.dataset.g); const b = sim.brake; if (($('brk').getAttribute('aria-pressed') === 'true') !== !!b) $('brk').setAttribute('aria-pressed', !!b); $('gearNow').textContent = S.box === 'manual' ? (sim.gear ? sim.gear + 'ª marcia' : 'Folle') : S.box === 'cvt' ? (sim.gear ? 'Rapporto ' + it(sim.ratio, 2) : sim.sel === 'P' ? 'Parcheggio' : 'Folle') : sim.gear ? `${sim.gear}ª marcia` : sim.sel === 'P' ? 'Parcheggio' : 'Folle'; }
 // a cofano aperto o sul ponte l'auto resta ferma, in folle
 const still = () => S.view === 'bay' && !XE() || S.view === 'lift' && (S.mod === 'brakes' || S.mod === 'susp') || CAB() && !cab('sterzo');
-const codes = () => S.cleared && sim.runTime < 8 ? [] : fault.dtc;
+const codes = () => S.cleared && (S.fixed || sim.runTime < 8) ? [] : fault.dtc;
 let clT = 0; function dash(dt) {
   const s = Math.floor((Date.now() - S.t0) / 1000), mm = v => `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; if (!S.over && !S.play) { const lim = limit(); $('timer').textContent = mm(s) + (S.mode === 'exam' && lim ? ' / ' + mm(lim) : ''); $('timer').className = s >= (S.mode === 'exam' && lim || 900) ? 'late' : ''; }
   clT += dt; if (clT < .06) return; clT = 0; const on = sim.running, chk = on && sim.runTime < 1.3, c = on && codes().length > 0, br = S.mod === 'brakes', L = (k, v) => chk || on && !!v;
@@ -440,8 +443,9 @@ async function copy(t, b) { const old = b.textContent; try { await navigator.cli
 $('confirm').onclick = () => {
   const v = $('diag').value, b = $('fb'); if (!v) { b.hidden = false; b.className = ''; b.textContent = 'Scegli prima una causa dall\'elenco.'; return; }
   if (S.play) return S.play(v); if (S.mode === 'exam') return deliver(v);
+  if (FULL() && svc.phase() !== 1) return svc.gate() && openTab('svc'); if (FULL() && v === fault.id) { b.hidden = true; $('confirm').disabled = true; return svc.found(true); }
   if (v === fault.id) { if (!S.solved.includes(v)) { S.solved.push(v); store.set({ solved: S.solved }); } drawDots(); return solution(true); }
-  S.tries++; b.hidden = false; b.className = 'bad'; b.innerHTML = `<b>Non è questo il guasto</b><p>${fault.hint}</p>${S.tries > 1 ? '<button>Mostra soluzione</button>' : ''}`; const q = b.querySelector('button'); if (q) q.onclick = () => solution(false);
+  S.tries++; svc.miss(); b.hidden = false; b.className = 'bad'; b.innerHTML = `<b>Non è questo il guasto</b><p>${fault.hint}</p>${S.tries > 1 ? '<button>Mostra soluzione</button>' : ''}`; const q = b.querySelector('button'); if (q) q.onclick = () => { if (FULL()) { b.hidden = true; $('confirm').disabled = true; svc.found(false); } else solution(false); };
 };
 
 /* ---------- sfida in classe ---------- */
@@ -469,20 +473,33 @@ const sfida = initChallenge({
   teacher: () => role === 'doc', leave() { S.play = null; document.body.classList.remove('play'); document.body.classList.toggle('exam', S.mode === 'exam'); newCase(); }
 });
 
+/* ---------- intervento completo ---------- */
+// dopo la riparazione il veicolo torna sano: le misure ripetute danno valori nella norma
+function heal() {
+  const b = allFaults().find(f => f.id === fault.id), old = fault, h = build({ ...b, id: 'sano', over: {}, overrides: {}, sim: {}, snd: {}, lamp: undefined, smoke: undefined }); for (const k of ['id', 'caseText', 'explanation', 'intervention', 'dtc', 'freeze', 'cyl']) h[k] = old[k]; for (const r of Object.values(h.readings)) if (r.wet) r.wet.ok = true;
+  const o = sim; fault = h; sim = newSim(h); for (const k of ['plug', 'auxOff']) if (o[k] !== undefined) sim[k] = o[k]; Object.assign(S, { fixed: true, reads: {}, cleared: 0, hist: {} }); drawReads(); drawScan(); drawShift(); drawIgn(); marks(); sound.tick?.();
+}
+svc = initService({
+  el: $, side: document.querySelector('.side'), on: FULL, fault: () => fault, unit: U, mod: () => S.mod, kind: kindOf, pname, hint, view: setView, heal, copy, it, eur, iva: IVA, partsRows, parse: parseEur, evidence, flash, tab: t => openTab(t), rate: () => S.rate, quote: id => quote(id, S.rate), chainLen: id => chain(id).length,
+  noEcu: () => G() && S.box === 'manual' || S.mod === 'susp' || TR() && !AWD(), state: () => ({ reads: S.reads, cleared: S.cleared > 0, safe: S.safe.size > 0, isSafe: HM() && isSafe(), safeErr: S.safeErr, running: !!sim.running }), stopped: () => !sim.running && !sim.cranking && !(sim.rpm > 0),
+  work: fn => canWork(fn) && fn(), strip: id => runQueue(chain(id), true), mount: () => canWork(() => {}) && $('allOn').click(), click: () => sound.start?.(), pickTool(k) { const t = TOOLS().find(x => x.re.test(k)); openTab('tools'); if (t && S.tool !== t.id) selectTool(t.id); }, start() { if (sim.noInj) { sim.noInj = false; drawShift(); hint('Iniezione ricollegata: ora il motore può partire.'); } if (!sim.running) ignition(true); },
+  runText: () => ES() && sim.noInj ? 'Ricollega l\'iniezione, avvia e fai girare il motore qualche secondo' : HM() ? 'Accendi l\'auto e controlla che resti in READY' : cab('porta') ? 'Accendi il quadro e prova i comandi' : 'Avvia il motore e fallo girare qualche secondo', again: () => newCase(), solved(id) { if (!S.solved.includes(id)) { S.solved.push(id); store.set({ solved: S.solved }); drawDots(); } }, title: () => `${MODS[S.mod]}, caso ${PRE[S.mod]}${allFaults().findIndex(f => f.id === fault.id) + 1}`
+});
+
 /* ---------- vista docente, vista studente, prova assegnata con un link ---------- */
 let role = 'stu', given = null;
-function setRole(r, keep = true) { role = r; document.body.classList.toggle('stu', r === 'stu'); if (keep) store.set({ role: r }); $('role').textContent = r === 'stu' ? 'Area docente' : 'Vedi come uno studente'; $('chOpen').textContent = r === 'stu' ? 'Entra con un codice' : 'Stanza: verifica o sfida'; if (r === 'stu' && !given && S.mode === 'exam') { S.mode = $('mode').value = 'guided'; examUi(); } }
+function setRole(r, keep = true) { role = r; document.body.classList.toggle('stu', r === 'stu'); $('mode').innerHTML = `<option value="guided">Allenamento guidato</option><option value="full">Intervento completo</option>${r === 'stu' && !given ? '' : '<option value="exam">Verifica</option>'}`; $('mode').value = S.mode; if (keep) store.set({ role: r }); $('role').textContent = r === 'stu' ? 'Area docente' : 'Vedi come uno studente'; $('chOpen').textContent = r === 'stu' ? 'Entra con un codice' : 'Stanza: verifica o sfida'; if (r === 'stu' && !given && S.mode === 'exam') { S.mode = $('mode').value = 'guided'; examUi(); } }
 $('role').onclick = () => { setRole(role === 'stu' ? 'doc' : 'stu'); newCase(); };
 // segnalazione di un problema: testo già pronto con il punto in cui ci si trova
 $('bug').onclick = () => { const b = $('bugBox'); b.hidden = !b.hidden; if (!b.hidden) $('bugTxt').focus(); };
 $('bugOk').onclick = () => copy([`Problema: ${$('bugTxt').value.trim() || '-'}`, `Chi segnala: ${$('bugWho').value.trim() || '-'}`, `Dove: ${MODS[S.mod]}${KINDS[S.mod] ? ', ' + KINDS[S.mod][kindOf()] : ''}, caso ${PRE[S.mod]}${allFaults().findIndex(f => f.id === fault.id) + 1} (${fault.label}), vista ${document.querySelector('#views [aria-pressed=true]')?.textContent}${S.tool ? ', strumento ' + TOOLS().find(t => t.id === S.tool)?.name : ''}`, `Pezzi smontati: ${[...U().off].map(x => step(x)?.name).join(', ') || 'nessuno'}`, `Misure: ${Object.values(S.reads).map(r => pname(r.id) + ' ' + r.value).join('; ') || 'nessuna'}`, `Browser: ${navigator.userAgent}, finestra ${innerWidth}x${innerHeight}`].join('\n'), $('bugOk'));
 function readTask() {                          // ?prova=... contiene le scelte fatte dal docente
   try {
-    const t = new URLSearchParams(location.search).get('prova'); if (!t) return null; const o = JSON.parse(atob(t.replace(/-/g, '+').replace(/_/g, '/'))); if (!MODS[o.m]) return null; S.mod = o.m; if (o.k && KINDS[o.m]?.[o.k]) { if (o.m === 'gear') S.box = o.k; else S.ck = { ...S.ck, [o.m]: o.k }; } if (LAYOUTS[o.e]) S.kind = o.e; S.diesel = !!o.d; S.mode = o.x ? 'exam' : 'guided'; S.slack = +o.t || 0; S.rate = +o.r || RATE; const n = Math.floor(+o.n) || 0; o.id = list().find(f => f.id === allFaults()[n - 1]?.id)?.id; o.key = 'p' + t.slice(-24); return o;
+    const t = new URLSearchParams(location.search).get('prova'); if (!t) return null; const o = JSON.parse(atob(t.replace(/-/g, '+').replace(/_/g, '/'))); if (!MODS[o.m]) return null; S.mod = o.m; if (o.k && KINDS[o.m]?.[o.k]) { if (o.m === 'gear') S.box = o.k; else S.ck = { ...S.ck, [o.m]: o.k }; } if (LAYOUTS[o.e]) S.kind = o.e; S.diesel = !!o.d; S.mode = ['guided', 'exam', 'full'][+o.x] || 'guided'; S.slack = +o.t || 0; S.rate = +o.r || RATE; const n = Math.floor(+o.n) || 0; o.id = list().find(f => f.id === allFaults()[n - 1]?.id)?.id; o.key = 'p' + t.slice(-24); return o;
   } catch { return null; }
 }
 function countTry() { if (!given) return; let n = 1; try { n = (+localStorage.getItem(given.key) || 0) + 1; localStorage.setItem(given.key, n); } catch {} given.try = n; }
-$('mkLink').onclick = () => { const i = $('caseSel').value, o = { m: S.mod, k: KINDS[S.mod] ? kindOf() : '', e: S.kind, d: S.diesel ? 1 : 0, n: i ? allFaults().findIndex(f => f.id === i) + 1 : 0, x: S.mode === 'exam' ? 1 : 0, t: S.slack, r: S.rate }, u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('prova', btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')); copy(u.href, $('mkLink')); $('linkTxt').hidden = false; $('linkTxt').textContent = `${/claude/.test(location.hostname) ? 'Attenzione: il link funziona solo se lo crei dal sito GitHub. ' : ''}Chi apre il link trova: ${MODS[S.mod].toLowerCase()}, ${i ? 'lo stesso guasto per tutti' : 'un guasto a sorpresa, diverso per ognuno'}, modalità ${S.mode === 'exam' ? 'Verifica' : 'Guidata'}. Non può cambiare le scelte.`; };
+$('mkLink').onclick = () => { const i = $('caseSel').value, o = { m: S.mod, k: KINDS[S.mod] ? kindOf() : '', e: S.kind, d: S.diesel ? 1 : 0, n: i ? allFaults().findIndex(f => f.id === i) + 1 : 0, x: { exam: 1, full: 2 }[S.mode] || 0, t: S.slack, r: S.rate }, u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('prova', btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')); copy(u.href, $('mkLink')); $('linkTxt').hidden = false; $('linkTxt').textContent = `${/claude/.test(location.hostname) ? 'Attenzione: il link funziona solo se lo crei dal sito GitHub. ' : ''}Chi apre il link trova: ${MODS[S.mod].toLowerCase()}, ${i ? 'lo stesso guasto per tutti' : 'un guasto a sorpresa, diverso per ognuno'}, modalità ${$('mode').selectedOptions[0].textContent}. Non può cambiare le scelte.`; };
 
 /* ---------- collegamenti ---------- */
 function drawTools() { $('tools').innerHTML = TOOLS().map(t => `<button data-id="${t.id}" aria-pressed="false"><b>${t.name}</b><small>${t.use}</small></button>`).join(''); }
@@ -495,8 +512,9 @@ $('box').onchange = e => { if (G()) S.box = e.target.value; else S.ck[S.mod] = e
 $('rate').onchange = e => { S.rate = Math.max(1, +e.target.value || RATE); e.target.value = S.rate; store.set({ rate: S.rate }); }; $('slack').onchange = e => { S.slack = +e.target.value; store.set({ slack: S.slack }); };
 $('ign').onclick = () => ignition(!sim.running && !sim.cranking); $('thr').oninput = e => sim.throttle = e.target.value / 100;
 $('snd').onclick = () => { sound.on = !sound.on; $('snd').textContent = sound.on ? 'Audio attivo' : 'Audio spento'; $('snd').setAttribute('aria-pressed', sound.on); };
-document.querySelector('.tabs').onclick = e => { const t = e.target.dataset.t; if (!t) return; document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b === e.target)); for (const k of ['tools', 'scan', 'diag']) $('t-' + k).hidden = k !== t; };
-$('scOn').onclick = () => { S.scan = true; drawScan(); }; $('scTabs').onclick = e => { if (e.target.dataset.s) { S.stab = e.target.dataset.s; drawScan(); } };
+function openTab(t) { document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t)); for (const k of ['svc', 'tools', 'scan', 'diag']) $('t-' + k).hidden = k !== t; }
+document.querySelector('.tabs').onclick = e => { const t = e.target.dataset.t; if (t) openTab(t); };
+$('scOn').onclick = () => { if (!svc.gate()) return; S.scan = true; drawScan(); }; $('scTabs').onclick = e => { if (e.target.dataset.s) { S.stab = e.target.dataset.s; drawScan(); } };
 $('newCase').onclick = () => newCase($('caseSel').value); $('caseSel').onchange = e => newCase(e.target.value);
 $('kind').onchange = e => { S.kind = e.target.value; store.set({ kind: S.kind }); newCase($('caseSel').value); };
 $('fuel').onchange = e => { S.diesel = e.target.value === 'd'; store.set({ diesel: S.diesel }); fillCases(); newCase(); };
@@ -510,10 +528,10 @@ cv.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down
 /* ---------- avvio ---------- */
 let last = 0; function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; requestAnimationFrame(frame);
-  if (S.pause) return; pedals(dt); sim.neutral = still(); sim.step(dt); queueTick(dt); safeTick(dt); gearTick(); scene.update(sim, dt, fault); placeMarks(); dash(dt); live(dt); sound.update(sim, fault, LAYOUTS[S.kind].order, S.view);
+  if (S.pause) return; pedals(dt); sim.neutral = still(); sim.step(dt); queueTick(dt); safeTick(dt); gearTick(); svc.tick(dt); scene.update(sim, dt, fault); placeMarks(); dash(dt); live(dt); sound.update(sim, fault, LAYOUTS[S.kind].order, S.view);
 }
 try {
   $('mod').value = S.mod; $('kind').value = S.kind; $('fuel').value = S.diesel ? 'd' : 'b'; $('mode').value = S.mode; $('rate').value = S.rate; $('slack').value = S.slack; examUi();
   await new Promise(r => setTimeout(r, 30)); scene = new Scene3D(cv); given = readTask(); if (given) { syncSelects(); $('mode').value = S.mode; examUi(); document.body.classList.add('given'); countTry(); } const inv = new URLSearchParams(location.search).has('sfida'); setRole(given || inv ? 'stu' : saved.role === 'doc' ? 'doc' : 'stu', !given && !inv); fillCases(); newCase(given?.id); drawDots(); scene.jump('car'); $('load').hidden = true; requestAnimationFrame(frame); sfida.auto();
-  if (new URLSearchParams(location.search).has('test')) window.banco = { S, get sim() { return sim; }, get fault() { return fault; }, scene, newCase, setView, measure, pool, quote, ignition, togglePart, selectTool };
+  if (new URLSearchParams(location.search).has('test')) window.banco = { S, svc, setView, get sim() { return sim; }, get fault() { return fault; }, scene, newCase, measure, pool, quote, ignition, togglePart, selectTool };
 } catch (e) { console.error(e); $('load').textContent = 'Questo computer non riesce a mostrare la grafica 3D. Prova con Chrome, Edge o Safari aggiornati e controlla che l\'accelerazione grafica sia attiva.'; }

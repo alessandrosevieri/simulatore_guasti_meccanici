@@ -12,13 +12,14 @@ W acceleratore, C frizione (cambio manuale), S freno, 1-5 marce, N folle, A avvi
 
 ## Docente e studenti
 
-Chi apre il sito vede la pagina dello studente: allenamento guidato con guasti a sorpresa e ingresso con un codice. In fondo al pannello, "Area docente" mostra scelta del caso, modalità, costo orario, stanza e il pulsante che copia il link di una prova già impostata. Chi apre quel link non può cambiare le scelte.
+Chi apre il sito vede la pagina dello studente: allenamento guidato o intervento completo con guasti a sorpresa e ingresso con un codice. In fondo al pannello, "Area docente" mostra scelta del caso, modalità, costo orario, stanza e il pulsante che copia il link di una prova già impostata. Chi apre quel link non può cambiare le scelte.
 
 L'area docente non è protetta da password: un sito statico non può farlo in modo sicuro.
 
 ## Modalità
 
 - **Guidata**: mostra l'esito di ogni misura, dà suggerimenti e alla fine il preventivo già svolto.
+- **Intervento completo**: il lavoro intero su uno qualsiasi dei guasti: accoglienza del cliente, diagnosi, protezioni e ordine dei passaggi, riparazione, collaudo con le misure ripetute, rifiuti, conto e spiegazione al cliente. Scheda finale su 100 con riferimento alle unità formative del corso per autoriparatori. Disponibile anche per gli studenti e con il link di una prova.
 - **Verifica**: una sola consegna. Punteggio su 100: diagnosi 50, metodo 25, tempo 15, preventivo 10. La scheda finale si copia con un pulsante.
 - **Verifica in stanza**: il docente apre la stanza dall'area docente, gli studenti entrano con un codice comune o personale. Ognuno procede al suo ritmo; un preventivo chiude la prova. Correzione e punteggi avvengono sul computer del docente.
 - **Sfida a punti**: stesso guasto per tutti nello stesso momento, più punti a chi lo trova prima.
@@ -53,6 +54,7 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/transfaults.js`, `js/transsim.js`, `js/trans3d.js`: differenziale e trazione integrale
 - `js/cluster.js`: quadro strumenti analogico
 - `js/quotes.js`: tempi, ricambi e preventivo
+- `js/service.js`, `js/servicedata.js`: intervento completo; nel secondo file ci sono risposte del cliente, interventi, operazioni finali, protezioni e rifiuti
 - `js/challenge.js`: stanza del docente, verifica e sfida
 - `js/cases.js`: adatta il guasto al motore scelto
 - `js/engine3d.js`, `js/car3d.js`, `js/scene3d.js`, `js/materials.js`: grafica 3D
