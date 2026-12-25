@@ -50,7 +50,14 @@ Il pulsante "Segnala un problema" è sempre visibile, anche durante un compito. 
 - **Fuori dal compito**: allenamento, intervento completo, lezioni, area docente;
 - **Durante il compito**: verifica, prova aperta con un link, stanza.
 
-In una stanza la segnalazione arriva subito al computer del docente, con il nome scelto dallo studente e il guasto vero. Negli altri casi resta nel browser di chi la scrive: lo studente la copia e la consegna, il docente la incolla in "Segnala un problema" -> "Apri le cartelle". Il sito non ha un server e non raccoglie nulla da solo. Il punteggio non cambia mai in automatico.
+In una stanza la segnalazione arriva subito al computer del docente, con il nome scelto dallo studente e il guasto vero. Negli altri casi parte da sola verso un modulo Google del docente, se il suo link è scritto in `js/raccolta.js`; altrimenti lo studente la copia e la consegna. Il docente incolla la colonna del foglio, o i messaggi, in "Segnala un problema" -> "Apri le cartelle". Il nome dello studente non viene mai inviato al modulo: durante un compito riceve un numero da consegnare al docente. Il punteggio non cambia mai in automatico.
+
+Come si prepara il modulo Google (una volta sola):
+
+1. Creare un modulo con due domande: "Cartella" (risposta breve) e "Segnalazione" (paragrafo).
+2. Nelle impostazioni: non raccogliere gli indirizzi email e non richiedere l'accesso.
+3. Menu con i tre puntini -> "Ottieni link precompilato": scrivere `cartella` nella prima risposta e `segnalazione` nella seconda, poi copiare il link.
+4. Incollarlo in `js/raccolta.js`, tra gli apici di `MODULO`. Il link del modulo è pubblico, il foglio con le risposte no.
 
 Da ogni cartella si scarica un file `segnalazioni-generali.json` o `segnalazioni-compito.json`, senza nomi se non si toglie la spunta.
 
