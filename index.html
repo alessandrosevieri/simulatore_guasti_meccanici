@@ -49,14 +49,15 @@
       <label id="kindRow">Motore<select id="kind"><option value="i3">3 in linea</option><option value="i4" selected>4 in linea</option><option value="v6">6 a V</option></select></label>
       <label id="fuelRow">Alimentazione<select id="fuel"><option value="b">Benzina</option><option value="d">Diesel</option></select></label>
       <label class="wide doc">Caso<select id="caseSel"></select></label>
-      <label class="wide">Modalità<select id="mode"></select></label>
+      <label class="wide modoRow">Modalità<select id="mode"></select></label>
       <label class="wide" id="slackRow" hidden>Tempo a disposizione<select id="slack"><option value="1">Normale</option><option value="1.5">Una volta e mezza</option><option value="2">Doppio</option><option value="0">Senza limite</option></select></label>
       <button id="newCase" class="main">Nuovo caso</button>
       <button id="mkLink" class="wide doc">Copia il link della prova per gli studenti</button><p id="linkTxt" class="wide empty doc" hidden></p>
       <button id="chOpen" class="wide">Sfida in classe</button>
     </div>
-    <nav class="tabs" role="tablist"><button role="tab" data-t="svc" id="tabSvc" hidden>Percorso</button><button role="tab" data-t="tools" aria-selected="true">Strumenti</button><button role="tab" data-t="scan">Scanner</button><button role="tab" data-t="diag">Diagnosi</button></nav>
+    <nav class="tabs" role="tablist"><button role="tab" data-t="lez" id="tabLez" hidden>Lezione</button><button role="tab" data-t="svc" id="tabSvc" hidden>Percorso</button><button role="tab" data-t="tools" aria-selected="true">Strumenti</button><button role="tab" data-t="scan">Scanner</button><button role="tab" data-t="diag">Diagnosi</button></nav>
 
+    <div class="tab" id="t-lez" hidden></div>
     <div class="tab" id="t-svc" hidden></div>
     <div class="tab" id="t-tools">
       <div class="hv" id="hvBox" hidden><h2>Messa in sicurezza</h2><p id="hvState"></p><div id="hvSteps"></div><button id="hvBack" hidden>Rimetti in servizio</button><p class="empty">Scegli i passaggi nell'ordine giusto. È una simulazione: su un veicolo vero può farlo solo personale formato e incaricato, con la procedura del costruttore.</p></div>
@@ -89,10 +90,10 @@
       <h2>Guasti risolti <span id="score"></span></h2><div class="dots" id="dots"></div>
       <details class="teach doc"><summary>Impostazioni del docente</summary><label class="col">Costo orario della manodopera (€)<input type="number" id="rate" min="1" step="1"></label></details>
     </div>
-    <div class="doc bug"><button id="bug">Segnala un problema</button><div id="bugBox" hidden><label class="col">Che cosa non va?<textarea id="bugTxt" rows="4"></textarea></label><label class="col">Il tuo nome<input id="bugWho" type="text" autocomplete="off"></label><button id="bugOk" class="main">Copia la segnalazione</button><p class="empty">Incollala in un messaggio o in un'email. Contiene già il punto del programma in cui ti trovi.</p></div></div>
     <button id="role" hidden>Area docente</button>
   </aside>
 </main>
 <script type="module" src="js/app.js"></script>
+<button id="segna">Segnala un problema</button>
 </body>
 </html>

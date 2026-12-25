@@ -23,7 +23,7 @@ Solo così, in fondo al pannello, compare "Area docente": scelta del caso, costo
 Regola da mantenere in ogni modifica:
 
 - senza `?docente` il pulsante non compare e si apre sempre la vista studente, anche se il browser ricorda la vista docente;
-- i link delle prove (`?prova=`) e delle stanze (`?sfida=`) non contengono mai `?docente` e, se qualcuno lo aggiunge a mano, aprono comunque la vista studente;
+- i link delle prove (`?prova=`), delle stanze (`?sfida=`) e delle lezioni (`?lezione=`) non contengono mai `?docente` e, se qualcuno lo aggiunge a mano, aprono comunque la vista studente;
 - nel portale della classe va messo l'indirizzo senza `?docente`.
 
 L'area docente non è protetta da password: un sito statico non può farlo in modo sicuro. `?docente` la nasconde agli studenti, ma chi conosce l'indirizzo può aprirla: non va condiviso.
@@ -32,6 +32,7 @@ L'area docente non è protetta da password: un sito statico non può farlo in mo
 
 - **Guidata**: mostra l'esito di ogni misura, dà suggerimenti e alla fine il preventivo già svolto.
 - **Intervento completo**: il lavoro intero su uno qualsiasi dei guasti: accoglienza del cliente, diagnosi, protezioni e ordine dei passaggi, riparazione, collaudo con le misure ripetute, rifiuti, conto e spiegazione al cliente. Scheda finale su 100 con riferimento alle unità formative del corso per autoriparatori. Disponibile anche per gli studenti e con il link di una prova.
+- **Lezioni**: 110 esperienze guidate su 16 argomenti e tre livelli. Lo studente prepara l'auto, prova, risponde, cambia una cosa sola e conclude. Aggiungendo `?lezione=54` all'indirizzo si apre subito quella lezione, sempre nella vista studente. Le risposte restano nel browser solo finché la scheda è aperta: si stampano o si copiano.
 - **Verifica**: una sola consegna. Punteggio su 100: diagnosi 50, metodo 25, tempo 15, preventivo 10. La scheda finale si copia con un pulsante.
 - **Verifica in stanza**: il docente apre la stanza dall'area docente, gli studenti entrano con un codice comune o personale. Ognuno procede al suo ritmo; un preventivo chiude la prova. Correzione e punteggi avvengono sul computer del docente.
 - **Sfida a punti**: stesso guasto per tutti nello stesso momento, più punti a chi lo trova prima.
@@ -41,6 +42,17 @@ In stanza il docente sceglie che cosa succede a chi lascia la pagina: avviso, pu
 Limiti: il controllo non vede telefoni o altri computer, e i file del sito restano leggibili da chi sa cercarli.
 
 La stanza collega i browser tra loro (WebRTC). Per l'incontro usa il server pubblico gratuito di PeerJS, senza garanzie di funzionamento: si può usare un server proprio aggiungendo `?broker=nome:porta/percorso` all'indirizzo. Elenco, codici e risultati restano solo nel browser del docente, che può cancellarli.
+
+## Segnalazioni
+
+Il pulsante "Segnala un problema" è sempre visibile, anche durante un compito. Ogni segnalazione aggiunge da sola il punto del programma, le misure fatte e i comandi, mai la soluzione. Ci sono due cartelle separate:
+
+- **Fuori dal compito**: allenamento, intervento completo, lezioni, area docente;
+- **Durante il compito**: verifica, prova aperta con un link, stanza.
+
+In una stanza la segnalazione arriva subito al computer del docente, con il nome scelto dallo studente e il guasto vero. Negli altri casi resta nel browser di chi la scrive: lo studente la copia e la consegna, il docente la incolla in "Segnala un problema" -> "Apri le cartelle". Il sito non ha un server e non raccoglie nulla da solo. Il punteggio non cambia mai in automatico.
+
+Da ogni cartella si scarica un file `segnalazioni-generali.json` o `segnalazioni-compito.json`, senza nomi se non si toglie la spunta.
 
 ## Alta tensione: solo simulazione
 
@@ -73,6 +85,8 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/cluster.js`: quadro strumenti analogico
 - `js/quotes.js`: tempi, ricambi e preventivo
 - `js/service.js`, `js/servicedata.js`: intervento completo; nel secondo file ci sono risposte del cliente, interventi, operazioni finali, protezioni e rifiuti
+- `js/lezioni.js`: testi e prove delle lezioni, da correggere qui. `js/lezioni-prove.js`: grandezze e prove automatiche. `js/lezioni-ui.js`: pagina delle lezioni
+- `js/segnalazioni.js`: pulsante e cartelle delle segnalazioni
 - `js/challenge.js`: stanza del docente, verifica e sfida
 - `js/cases.js`: adatta il guasto al motore scelto
 - `js/engine3d.js`, `js/car3d.js`, `js/scene3d.js`, `js/materials.js`: grafica 3D
