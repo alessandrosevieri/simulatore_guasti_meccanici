@@ -44,6 +44,14 @@ Limiti: il controllo non vede telefoni o altri computer, e i file del sito resta
 
 La stanza collega i browser tra loro (WebRTC). Per l'incontro usa il server pubblico gratuito di PeerJS, senza garanzie di funzionamento: si può usare un server proprio aggiungendo `?broker=nome:porta/percorso` all'indirizzo. Elenco, codici e risultati restano solo nel browser del docente, che può cancellarli.
 
+## Percorso delle lezioni
+
+Ogni lezione segue cinque fasi sempre visibili: Capisci, Prepara, Osserva, Cambia, Concludi. Comincia con una spiegazione (che cosa si ha davanti, che cosa si vuole capire, che cosa fare, a che cosa serve) e finisce con che cosa è successo, che cosa si è fatto e perché, i pericoli reali e l'errore da evitare. In ogni momento lampeggia un solo comando; "Fallo per me" lo esegue. Le misure vengono preparate passo per passo e raccontate, senza tasti da tenere premuti. Le prove si possono fermare e rifare e, nelle lezioni con una prova o una lettura, alla fine c'è la prova libera.
+
+La scheda dello studente si compila da sola: previsioni, prove, valori, prove rifatte, aiuti, risposte e diario delle scelte. Resta nel browser finché la scheda è aperta; si stampa, si copia o si salva come file. In vista docente, in fondo all'elenco delle lezioni, "Confronta le schede" legge i file salvati e li mette a confronto, senza inviarli da nessuna parte.
+
+File: `js/lezioni.js` testi e prove; `js/lezioni-guida.js` spiegazioni, pericoli ed errori da evitare (una riga per lezione); `js/lezioni-prove.js` grandezze e prove automatiche; `js/lezioni-comandi.js` collegamento con il simulatore; `js/lezioni-ui.js` e `js/lezioni-scheda.js` percorso e scheda, identici nei due simulatori: una modifica va copiata nell'altro.
+
 ## Segnalazioni
 
 Il pulsante "Segnala un problema" è sempre visibile, anche durante un compito. Ogni segnalazione aggiunge da sola il punto del programma, le misure fatte e i comandi, mai la soluzione. Ci sono due cartelle separate:
@@ -94,7 +102,6 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/quotes.js`: tempi, ricambi e preventivo
 - `js/service.js`, `js/servicedata.js`: intervento completo; nel secondo file ci sono risposte del cliente, interventi, operazioni finali, protezioni e rifiuti
 - `js/power3d.js`: quello che si vede sull'auto elettrica e ibrida nel vano e sotto (il banco è in `js/hv3d.js`). L'elettrica non ha motore termico, scarico, serbatoio né contagiri
-- `js/lezioni.js`: testi e prove delle lezioni, da correggere qui. `js/lezioni-prove.js`: grandezze e prove automatiche. `js/lezioni-ui.js`: pagina delle lezioni
 - `js/segnalazioni.js`: pulsante e cartelle delle segnalazioni
 - `js/challenge.js`: stanza del docente, verifica e sfida
 - `js/cases.js`: adatta il guasto al motore scelto
