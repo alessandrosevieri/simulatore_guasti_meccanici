@@ -79,7 +79,7 @@ Sono in `js/quotes.js`: minuti per trovare il guasto, ore di riparazione e ricam
 - `js/quotes.js`: tempi, ricambi e preventivo
 - `js/service.js`, `js/servicedata.js`: intervento completo; nel secondo file ci sono risposte del cliente, interventi, operazioni finali, protezioni e rifiuti
 - `js/power3d.js`: quello che si vede sull'auto elettrica e ibrida nel vano e sotto (il banco è in `js/hv3d.js`). L'elettrica non ha motore termico, scarico, serbatoio né contagiri
-- `js/segnalazioni.js`: pulsante e cartelle delle segnalazioni
+- `js/segnalazioni.js`: pulsante "Segnala un problema"; `js/foglio.js`: indirizzo del foglio e sigle
 - `js/challenge.js`: stanza del docente, verifica e sfida
 - `js/cases.js`: adatta il guasto al motore scelto
 - `js/engine3d.js`, `js/car3d.js`, `js/scene3d.js`, `js/materials.js`: grafica 3D
