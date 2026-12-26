@@ -96,9 +96,6 @@ export function initChallenge(api) {
       if (p.ex) say(p, { t: 'expelled' }); else if (H.phase === 'round') say(p, roundMsg(p)); else if (H.phase === 'exam') p.end ? say(p, { t: 'done' }) : sendTask(p); return refresh();
     }
     const p = all().find(x => x.c === c); if (!p) return; p.seen = now;
-    if (m.t === 'segn') {                          // segnalazione durante il compito: arriva anche da chi ha finito o è escluso
-      p.sg = (p.sg || 0) + 1; if (p.sg > 15) return; const q = H.qs[p.i], r = { ...m.r, cartella: 'compito', nome: p.name, chi: 'studente', stato: 'nuova', nota: '' }; r.dove = { ...(m.r?.dove || {}), Stanza: H.code, ...(q ? { Guasto_vero: `${api.MODS[q.mod]}: ${q.id}` } : {}) }; api.segnala(r); return say(p, { t: 'segnok', id: String(m.r?.id).slice(0, 8) });
-    }
     if (m.t === 'ping') { if (Array.isArray(m.m) && m.i === p.i) { p.m = [...new Set([...(p.m || []), ...m.m.slice(0, 40).map(String)])]; p.scan ||= !!m.scan; } return; }
     if (m.t === 'out') { if (H.cfg.pen !== 'off' && running(p) && !p.away) { p.away = now; p.counted = false; refresh(); } return; }
     if (m.t === 'back') { if (p.away && !p.counted && m.ms >= H.cfg.tol * 1000) leftPage(p); p.away = 0; p.counted = false; return refresh(); }
@@ -190,8 +187,8 @@ export function initChallenge(api) {
   function count(ms) { if (!ms) return; const d = document.createElement('div'); d.className = 'ch-count'; document.body.append(d); const z = Date.now() + ms, f = () => { const s = Math.ceil((z - Date.now()) / 1000); if (s <= 0 || !P) return d.remove(); d.textContent = s; setTimeout(f, 100); }; f(); }
   const lostMsg = () => hud('Collegamento perso, riprovo…');
   function fromHost(m) {
-    const me = P; if (m.t === 'segnok') return api.segnalata(m.id); if (m.t === 'refused') { P.stop = true; P = null; quit(); return home(m.why); } if (m.t === 'dup') { P.stop = true; return wait('Prova aperta in un\'altra scheda', '<p class="ch-case">Continua da quella.</p>'); }
-    if (m.t === 'in') { setTimeout(() => api.rientrato(), 300); Object.assign(P, { in: true, name: m.name, mode: m.mode, pen: m.pen, max: m.max, tol: m.tol, score: m.score }); if (!P.live) wait(`Ci sei, ${esc(m.name)}`, `<p class="ch-case">Aspetta il via del docente.</p><p>${RULE()}</p>`); }
+    const me = P; if (m.t === 'refused') { P.stop = true; P = null; quit(); return home(m.why); } if (m.t === 'dup') { P.stop = true; return wait('Prova aperta in un\'altra scheda', '<p class="ch-case">Continua da quella.</p>'); }
+    if (m.t === 'in') { Object.assign(P, { in: true, name: m.name, mode: m.mode, pen: m.pen, max: m.max, tol: m.tol, score: m.score }); if (!P.live) wait(`Ci sei, ${esc(m.name)}`, `<p class="ch-case">Aspetta il via del docente.</p><p>${RULE()}</p>`); }
     if (m.t === 'wait') wait('Sei di nuovo in gara', '<p class="ch-case">Aspetta il prossimo guasto.</p>');
     if (m.t === 'round') {
       const fresh = P.i !== m.i || !P.live; Object.assign(P, { i: m.i, n: m.n, T: m.T, t1: Date.now() + m.left * 1000, done: m.done, score: m.score, live: true }); if (!fresh) return hud(); clearTimeout(P.lk); close(); api.pause(false);
@@ -216,5 +213,5 @@ export function initChallenge(api) {
     if (m.t === 'expelled') { clearTimeout(P.lk); document.querySelectorAll('.ch-warn,.ch-count').forEach(e => e.remove()); wait('La tua prova è finita', '<p class="ch-case">Hai lasciato la pagina troppe volte. Vale il punteggio fatto fin qui. Solo il docente può riammetterti: non chiudere questa pagina.</p>'); }
   }
   function lock(s, title) { clearTimeout(P.lk); const i = P.i, me = P, f = () => { if (P !== me || !P.live || P.i !== i || P.done) return; if (s <= 0) { api.unlock(); return api.feedback('bad', '<b>Riprova</b><p>Controlla i rilievi prima di rispondere.</p>', false); } api.feedback('bad', `<b>${title}</b><p>Puoi rispondere tra ${s--} secondi. Intanto misura.</p>`, true); P.lk = setTimeout(f, 1000); }; f(); }
-  $('chOpen').onclick = () => home(); return { home, dentro: () => !!P, codice: () => P?.code, segnala: r => send({ t: 'segn', r }), domanda: () => P ? `${P.i === undefined ? 'in attesa' : `guasto ${P.i + 1} di ${P.n}`}, stanza ${P.code}` : '', auto: () => q.get('sfida') && home() };
+  $('chOpen').onclick = () => home(); return { home, dentro: () => !!P, codice: () => P?.code, domanda: () => P ? `${P.i === undefined ? 'in attesa' : `guasto ${P.i + 1} di ${P.n}`}, stanza ${P.code}` : '', auto: () => q.get('sfida') && home() };
 }

@@ -34,7 +34,8 @@ import { HV, HV_BENCH, SAFETY, BEFORE } from './hvfaults.js';
 import { drawCluster } from './cluster.js';
 import { quote, RATE, IVA } from './quotes.js';
 import { initChallenge } from './challenge.js';
-import { creaSegnalazioni } from './segnalazioni.js';
+import { creaSegnalazioni, sigla, impronta } from './segnalazioni.js';
+import { LEZ as SIGLE_LEZ, SIM as SIGLE_SIM } from './foglio.js';
 import { creaLezioni } from './lezioni-ui.js';
 import { initService } from './service.js';
 import { Scene3D } from './scene3d.js';
@@ -493,7 +494,7 @@ const sfida = initChallenge({
   chosen: () => $('diag').selectedOptions[0]?.textContent || '',
   feedback(cls, html, lock) { const b = $('fb'); b.hidden = false; b.className = cls; b.innerHTML = html; $('confirm').disabled = $('diag').disabled = lock; document.querySelector('[data-t=diag]').click(); },
   unlock() { $('confirm').disabled = $('diag').disabled = false; },
-  teacher: () => role === 'doc', segnala: r => segna.aggiungi(r), segnalata: id => segna.arrivata(id), rientrato: () => segna.rimanda(), leave() { S.play = null; document.body.classList.remove('play'); examUi(); newCase(); }
+  teacher: () => role === 'doc', leave() { S.play = null; document.body.classList.remove('play'); examUi(); newCase(); }
 });
 
 /* ---------- intervento completo ---------- */
@@ -509,13 +510,21 @@ svc = initService({
   runText: () => cr('align') ? 'Prova l\'auto su strada, in rettilineo' : ES() && sim.noInj ? 'Ricollega l\'iniezione, avvia e fai girare il motore qualche secondo' : HM() ? 'Accendi l\'auto e controlla che resti in READY' : QU() ? 'Accendi il quadro e prova i comandi' : 'Avvia il motore e fallo girare qualche secondo', again: () => newCase(), solved(id) { if (!S.solved.includes(id)) { S.solved.push(id); store.set({ solved: S.solved }); drawDots(); } }, title: () => `${MODS[S.mod]}, caso ${PRE[S.mod]}${allFaults().findIndex(f => f.id === fault.id) + 1}`
 });
 
-/* ---------- segnalazioni: due cartelle, dentro e fuori dal compito ---------- */
+/* ---------- segnalazioni: arrivano da sole nel foglio Google, schede Lezioni e Verifiche ---------- */
+const inProva = () => sfida.dentro() || !!S.play || !!given || S.mode === 'exam';
 const segna = creaSegnalazioni({
-  copia: copy, docente: () => role === 'doc', inStanza: () => sfida.dentro(), stanza: () => sfida.codice(), manda: r => sfida.segnala(r), compito: () => role !== 'doc' && (sfida.dentro() || !!S.play || !!given || S.mode === 'exam'),
-  // la soluzione non compare mai: durante un compito si indica solo il punto, il docente la ritrova dal suo computer
-  dove() {
-    const z = LEZ() && lez.aperta(), prova = role !== 'doc' && (sfida.dentro() || !!S.play || S.mode === 'exam' || !!given), libero = !prova && fault.id !== undefined, i = libero ? allFaults().findIndex(f => f.id === fault.id) + 1 : 0, sel = [...$('sel').children].find(b => b.getAttribute('aria-pressed') === 'true');
-    return { Dove: MODS[S.mod] + (KINDS[S.mod] ? ', ' + KINDS[S.mod][kindOf()] : ''), Modalità: z ? 'Lezioni' : sfida.dentro() ? 'Stanza' : given ? 'Prova con link' : $('mode').selectedOptions[0]?.textContent || '', ...(z ? { Lezione: `${z.L.n}. ${z.L.titolo}, prova ${Math.min(z.k + 1, z.L.passi.length)}` } : {}), ...(sfida.dentro() ? { Domanda: sfida.domanda() } : i ? { Caso: PRE[S.mod] + i } : {}), Segnalazione_del_cliente: fault.caseText || '', Misure: Object.values(S.reads).map(r => `${pname(r.id)}: ${r.value}`).join('; ') || 'nessuna', Codici: S.scan ? codes().map(d => d.code).join(', ') || 'nessuno' : 'scanner non collegato', Comandi: `${sim.running ? 'acceso' : 'spento'}${sel ? ', ' + sel.textContent : ''}, acceleratore ${Math.round((sim.throttle || 0) * 100)}%`, Smontati: [...U().off].map(x => step(x)?.name).join(', ') || 'nessuno', Diagnosi_scelta: $('diag').value ? $('diag').selectedOptions[0].textContent : 'nessuna', Vista: S.view, Schermo: `${innerWidth}x${innerHeight}`, Browser: navigator.userAgent };
+  copia: copy, docente: () => role === 'doc', verifica: inProva,
+  // la soluzione non compare mai: in una prova il caso ha una sigla che non dice qual è il guasto
+  punto() {
+    const z = LEZ() && lez.aperta(), prova = inProva(), i = !prova && !z && fault.id !== undefined ? allFaults().findIndex(f => f.id === fault.id) + 1 : 0, M = SIGLE_SIM[S.mod], sel = [...$('sel').children].find(b => b.getAttribute('aria-pressed') === 'true'), val = x => $(x)?.value?.trim() || '', attesa = sfida.dentro() && !S.play && !$('qM'), aperto = !$('report').hidden, fase = z ? (z.corsa ? 'prova' : z.fase) : '', np = z ? Math.min(z.k + 1, z.L.passi.length) : 0;
+    const nomeFase = FULL() ? document.querySelector('#t-svc [aria-current]')?.textContent || '' : aperto ? 'scheda' : $('qOk') || $('qM') ? 'preventivo' : 'diagnosi';
+    return {
+      caso: z ? sigla(SIGLE_LEZ[z.L.arg], 'L' + String(z.L.n).padStart(3, '0'), ['', 'facile', 'media', 'difficile'][z.L.liv], ['osserva', 'prova'].includes(fase) && 'prova' + np, fase) : LEZ() ? 'LEZIONI-ELENCO' : attesa ? 'STANZA-ATTESA' : prova ? sigla(M, 'V' + impronta(S.mod + kindOf() + fault.caseText), sfida.dentro() ? 'stanza' : given ? 'link' : 'verifica', nomeFase) : sigla(M, 'G' + String(i).padStart(3, '0'), FULL() ? 'intervento' : 'allenamento', nomeFase),
+      dove: { Impianto: MODS[S.mod] + (KINDS[S.mod] ? ', ' + KINDS[S.mod][kindOf()] : ''), Modalità: z || LEZ() ? 'Lezioni' : sfida.dentro() ? 'Stanza' : given ? 'Prova con link' : $('mode').selectedOptions[0]?.textContent, Lezione: z ? `${z.L.n}. ${z.L.titolo}, prova ${np} di ${z.L.passi.length}, ${fase}` : undefined, Domanda: sfida.dentro() ? sfida.domanda() : undefined, Fase: z || LEZ() ? undefined : nomeFase, 'Segnalazione del cliente': z || LEZ() || attesa ? undefined : fault.caseText },
+      parametri: { Motore: LAYOUTS[S.kind].name + (S.diesel ? ', diesel' : ', benzina'), Stato: `${sim.running ? 'acceso' : 'spento'}${sel ? ', ' + sel.textContent : ''}, acceleratore ${Math.round((sim.throttle || 0) * 100)}%${sim.pedal ? `, pedale ${Math.round(sim.pedal * 100)}%` : ''}`, Codici: S.scan ? codes().map(d => d.code).join(', ') || 'nessuno' : 'scanner non collegato', Smontati: [...U().off].map(x => step(x)?.name).filter(Boolean).join(', ') || 'nessuno', Strumento: TOOLS().find(t => t.id === S.tool)?.name || 'nessuno', Vista: S.view, 'Tempo sul caso': $('timer')?.textContent },
+      valori: { Misure: Object.values(S.reads).map(r => `${pname(r.id)}: ${r.value}`).join('; ') || 'nessuna', 'Diagnosi scelta': $('diag').value ? $('diag').selectedOptions[0].textContent : 'nessuna', 'Manodopera scritta': val('qMan') || val('qM') || val('sMan'), 'Totale scritto': val('qTot') || val('qT') || val('sTot'), Prove: z ? z.runs.map((r, k) => r && `${k + 1}) ${r._c}: ${Object.entries(r).filter(([q]) => q[0] !== '_').map(([q, v]) => `${q} ${v}`).join(', ')}`).filter(Boolean).join('; ') : undefined, Risposte: z ? Object.values(z.risposte).filter(Boolean).join(' / ') : undefined },
+      scelte: z ? z.diario.slice(-10).map(([t, x]) => `${new Date(t).toLocaleTimeString('it-IT')} ${x}`) : []
+    };
   }
 });
 
@@ -532,7 +541,7 @@ lez = creaLezioni({
   gas: x => { sim.throttle = x / 100; $('thr').value = x; }, testoPed: () => $('cluLab').textContent.replace(/ \(.*\)/, ''), pedale: x => { $('clu').value = x; $('clu').oninput({ target: $('clu') }); }, nomePezzo: x => step(x)?.name || x, smonta: x => runQueue(chain(x), true), nomeMisura: m => pname(m), strumento: m => TOOLS().find(t => t.re.test(m))?.name, letture: () => S.reads,
   leggiSubito(m) { if (fault.readings[m]) { S.reads[m] = { ...fault.readings[m], id: m }; drawReads(); marks(); } }, pulisci() { S.reads = {}; drawReads(); marks(); }, prendi(m) { const t = TOOLS().find(x => x.re.test(m)); openTab('tools'); setView('bench'); if (t && S.tool !== t.id) selectTool(t.id); hint(`Clicca il punto arancione: ${pname(m)}.`); },
   dopo() { sim.throttle = 0; $('thr').value = 0; if (sim.pedal !== undefined) { sim.pedal = 0; if (!$('cluRow').hidden) $('clu').value = 0; } drawIgn(); }, link(n) { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('lezione', n); return u.href; },
-  segnala: () => { if ($('segBox').hidden) $('segna').click(); }, titolo: t => { $('caseText').textContent = t || 'Scegli una lezione dal riquadro a destra.'; document.querySelector('.job-h b').textContent = 'Lezione'; }, vista: () => setView('bench'),
+  segnala: () => segna.apri(), titolo: t => { $('caseText').textContent = t || 'Scegli una lezione dal riquadro a destra.'; document.querySelector('.job-h b').textContent = 'Lezione'; }, vista: () => setView('bench'),
   // la misura si fa davvero: il programma preme al posto dello studente i pulsanti che i messaggi propongono, e racconta ogni passaggio
   inizioMisura(m) { const t = TOOLS().find(x => x.re.test(m)); if (sim.throttle) { sim.throttle = 0; $('thr').value = 0; } if (t && S.tool !== t.id) selectTool(t.id); },
   guidaMisura(m) { if (S.queue?.length) return {}; const h = $('hint'); h.hidden = true; measure(m); if (S.reads[m]) return { fatto: true }; if (h.hidden) return {}; const t = h.firstElementChild.textContent, b = h.lastElementChild; if (b.hidden) return { testo: t }; const f = b.textContent; b.click(); return { testo: `${t} Fatto: ${f[0].toLowerCase() + f.slice(1)}.` }; }
@@ -542,7 +551,7 @@ lez = creaLezioni({
 // REGOLA: l'area docente esiste solo se l'indirizzo contiene ?docente. Mai nei link di prove e stanze, che aprono sempre la vista studente.
 const QS = new URLSearchParams(location.search), DOC = QS.has('docente') && !QS.has('prova') && !QS.has('sfida') && !QS.has('lezione');
 let role = 'stu', given = null;
-function setRole(r, keep = true) { if (!DOC) { r = 'stu'; keep = false; } $('role').hidden = !DOC; role = r; queueMicrotask(() => segna.conta()); document.body.classList.toggle('stu', r === 'stu'); $('mode').innerHTML = `<option value="guided">Allenamento guidato</option><option value="full">Intervento completo</option><option value="lez">Lezioni</option>${r === 'stu' && !given ? '' : '<option value="exam">Verifica</option>'}`; $('mode').value = S.mode; if (keep) store.set({ role: r }); $('role').textContent = r === 'stu' ? 'Torna alla vista docente' : 'Vedi come uno studente'; $('chOpen').textContent = r === 'stu' ? 'Entra con un codice' : 'Stanza: verifica o sfida'; if (r === 'stu' && !given && S.mode === 'exam') { S.mode = $('mode').value = 'guided'; examUi(); } }
+function setRole(r, keep = true) { if (!DOC) { r = 'stu'; keep = false; } $('role').hidden = !DOC; role = r; document.body.classList.toggle('stu', r === 'stu'); $('mode').innerHTML = `<option value="guided">Allenamento guidato</option><option value="full">Intervento completo</option><option value="lez">Lezioni</option>${r === 'stu' && !given ? '' : '<option value="exam">Verifica</option>'}`; $('mode').value = S.mode; if (keep) store.set({ role: r }); $('role').textContent = r === 'stu' ? 'Torna alla vista docente' : 'Vedi come uno studente'; $('chOpen').textContent = r === 'stu' ? 'Entra con un codice' : 'Stanza: verifica o sfida'; if (r === 'stu' && !given && S.mode === 'exam') { S.mode = $('mode').value = 'guided'; examUi(); } }
 $('role').onclick = () => { if (DOC) setRole(role === 'stu' ? 'doc' : 'stu'); newCase(); };
 function readTask() {                          // ?prova=... contiene le scelte fatte dal docente
   try {
